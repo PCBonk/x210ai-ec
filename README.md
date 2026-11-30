@@ -4,7 +4,8 @@ Reverse engineering of the EC (embedded controller) firmware of the **51NB X210A
 
 The chip is an **ITE IT5571 rev. 2**: **8051** core, 128 KiB embedded eFlash, leaded **LQFP-128** package (14×14 mm, 0.4 mm pitch).
 
-- **To flash, start from [`firmware/README.md`](firmware/README.md):** every version, the instructions and how to confirm the result.
+- **To modify your own X210AI EC, start from [`GUIDE.md`](GUIDE.md):** three paths, with ready-made images, with the script, or by editing the bytes by hand.
+- **To flash, see [`firmware/README.md`](firmware/README.md):** every version, the instructions and how to confirm the result.
 - **For disaster recovery, start from [`RECOVERY.md`](RECOVERY.md):** the spare chip to buy is the **`IT5571E-128/CX`** in **LQFP-128** (JLCPCB/LCSC **C24833823**), not the VFBGA `IT5571VG-128`.
 
 ## Parts of the project
@@ -38,6 +39,7 @@ Full list in [`TODO.md`](TODO.md).
 
 | Path | Contents |
 |---|---|
+| [`GUIDE.md`](GUIDE.md) | Guide for third parties: modifying your own EC with ready-made images, the script or by hand |
 | [`RECOVERY.md`](RECOVERY.md) | Disaster recovery: which spare EC chip to buy and how to prepare it |
 | [`TODO.md`](TODO.md) | Open tasks, done list and safety rules |
 | [`docs/`](docs/) | The eight parts |

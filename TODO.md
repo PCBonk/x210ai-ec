@@ -163,6 +163,7 @@ Reference: [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot),
 - [x] Draft SSDT with ACPI 4.0 fan and a real thermal zone (docs 4.7, `firmware/acpi/x210ai-fan.asl`): compiles without warnings, never loaded
 - [x] OS-side tool `tools/host/ec_fan.py` (docs 4.8): `status` tested on the 17 October dump, the rest never run
 - [x] Repo translated into English and tidied up; spare chip to buy made explicit in `RECOVERY.md` (2026-11-30)
+- [x] Guide for third parties, `GUIDE.md`, with three paths (ready-made images, script, by hand) and the byte lists in `firmware/edits/`, each checked to reproduce the images in `firmware/patched/` (2026-11-30)
 
 ## Safety rules (docs 2.1, 2.2, 2.4, 4.6, 5.2)
 

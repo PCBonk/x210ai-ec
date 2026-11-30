@@ -1,0 +1,8 @@
+# Byte edits that turn EC-V0.4.0-20250723-read1.bin (sha256 9b8334bd5d59...) into EC-V0.4.0-fn-ctrl-swap.bin
+# Format: offset(hex) original(hex) new(hex). Generated from tools/patch_keyboard.py.
+# Check every original byte before writing. The last two lines are the CRC at 0x4A-0x4B.
+2EC8 8C 8E
+C461 8E 8C
+C468 8E 8C
+004A AF 1A
+004B 5B D6

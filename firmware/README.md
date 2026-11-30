@@ -25,6 +25,8 @@ The four images in `patched/` can be regenerated from the original dump:
 python3 tools/patch_keyboard.py dumps/ec/EC-V0.4.0-20250723-read1.bin firmware/patched
 ```
 
+`edits/` holds the same changes as byte lists (offset, original, new), for editing by hand: see [`../GUIDE.md`](../GUIDE.md#4-path-c-edit-the-bytes-by-hand).
+
 `acpi/x210ai-fan.asl` is not EC firmware: it is a draft SSDT for the fan ([4.7](../docs/4-fan-acpi.md#47-ssdt-acpi-40-fan)).
 
 ## What each version changes
