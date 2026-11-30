@@ -4,7 +4,7 @@
 #
 # It writes no file on purpose: this is a design check, not an image to flash.
 # Same registers and formula as system76/ec (src/app/main/fan/common.c), but the EC
-# publishes the raw count and the host does the division. See docs/8-ventole-firmware.md, 8.6.
+# publishes the raw count and the host does the division. See docs/8-fan-firmware.md, 8.6.
 import sys
 
 from asm8051 import DPTR, LCALL, assemble

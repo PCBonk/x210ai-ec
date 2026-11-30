@@ -1,14 +1,14 @@
 inputs/
 __pycache__/
-# Dati della macchina e documenti completi di terzi: restano solo in locale
+# Machine data and complete third-party documents: kept local only
 dumps/bios/
-storico/diagnostica-20261017/full_dump.bin
-storico/diagnostica-20261017/bios_region.bin
-storico/datasheet/
-# Strumenti proprietari e pacchetti che li contengono: vedi usb-tools/README.md
+history/diagnostics-20261017/full_dump.bin
+history/diagnostics-20261017/bios_region.bin
+history/datasheet/
+# Proprietary tools and the packages that contain them: see usb-tools/README.md
 usb-tools/Fpt.efi
 usb-tools/ifu.efi
-storico/produttore/X210AI0724BIOS/Fpt.efi
-storico/produttore/MTLH-NB06-ec-250322/ifu.efi
-storico/produttore/X210AI0724BIOS.rar
-storico/produttore/X210AI-EC-updated-on-03-22.zip
+history/vendor/X210AI0724BIOS/Fpt.efi
+history/vendor/MTLH-NB06-ec-250322/ifu.efi
+history/vendor/X210AI0724BIOS.rar
+history/vendor/X210AI-EC-updated-on-03-22.zip

@@ -3,7 +3,7 @@
 #
 # Everything here is a hypothesis with parameters, not a measurement: the point is to see what
 # the firmware and the host would read under each hypothesis, and what a meter would show.
-# See docs/8-ventole-firmware.md, section 8.7.
+# See docs/8-fan-firmware.md, section 8.7.
 import math
 from dataclasses import dataclass, field
 

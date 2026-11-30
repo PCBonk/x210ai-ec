@@ -1,0 +1,34 @@
+== X210Ai diagnostics — Sat 17 Oct 2026, 16:06:31, CEST
+Kernel: 7.2.9-2-cachyos
+Kernel lockdown: [none] integrity confidentiality
+(if lockdown is [integrity] or [confidentiality], flashrom and rdmsr will be blocked:
+ temporarily disable Secure Boot and run again)
+
+== Firmware
+BIOS:   American Megatrends International, LLC. 0.5 (07/21/2025)
+Board:  Default string Default string
+
+== Boot Guard (tentative interpretation, to be checked on the image)
+MSR 0x13A = 0x30000006f
+  - the CPU supports Boot Guard
+  - Measured Boot active
+  - VERIFIED BOOT ACTIVE -> the BIOS region must NOT be modified
+
+ACPI tables saved (acpi.dat)
+
+== SPI flash (flashrom, read-only)
+Chipset specific features (descriptor regions, protected ranges, write protection) are
+Found Programmer flash chip "Opaque flash chip" (32768 kB, Programmer-specific) on internal.
+vendor="Programmer" name="Opaque flash chip"
+BIOS region read -> bios_region.bin
+Full flash read -> full_dump.bin
+
+== Embedded Controller
+EC RAM saved (ec_ram.bin) — read-only, write_support stays disabled
+superiotool not installed (optional, from the AUR): it would read the EC chip model
+
+== Key test
+Keyboard events recorded: 12
+
+Done. Archive created: x210ai-diag-20261017-160631.tar.gz
+and also the MTLH-NB06_B0.2.bin file from the vendor's BIOS package.

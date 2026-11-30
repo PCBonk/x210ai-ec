@@ -1,71 +1,76 @@
 # X210AI — ITE IT5571 EC
 
-Reverse engineering del firmware EC della scheda **X210AI**: patch della tastiera, ventola, lettura, scrittura e recovery di EC e BIOS, port coreboot.
+Reverse engineering of the EC (embedded controller) firmware of the **51NB X210AI** board: keyboard patches, fan, reading, writing and recovery of EC and BIOS, coreboot port.
 
-Il chip è un **ITE IT5571 rev. 2**: core **8051**, eFlash embedded da 128 KiB, package **LQFP-128** con piedini (14×14 mm, passo 0,4 mm).
+The chip is an **ITE IT5571 rev. 2**: **8051** core, 128 KiB embedded eFlash, leaded **LQFP-128** package (14×14 mm, 0.4 mm pitch).
 
-**Per flashare parti da [`firmware/README.md`](firmware/README.md):** contiene tutte le versioni, le istruzioni e la conferma.
+- **To modify your own X210AI EC, start from [`GUIDE.md`](GUIDE.md):** three paths, with ready-made images, with the script, or by editing the bytes by hand.
+- **To flash, see [`firmware/README.md`](firmware/README.md):** every version, the instructions and how to confirm the result.
+- **For disaster recovery, start from [`RECOVERY.md`](RECOVERY.md):** the spare chip to buy is the **`IT5571E-128/CX`** in **LQFP-128** (JLCPCB/LCSC **C24833823**), not the VFBGA `IT5571VG-128`.
 
-## Parti del progetto
+## Parts of the project
 
-| Parte | Contenuto | Stato |
+| Part | Contents | Status |
 |---|---|---|
-| 1. [Studio del dump e del firmware](docs/1-dump-firmware.md) | File e hash, architettura, CRC, tastiera, confronto tra le build | EC decodificato per tastiera e ventola. Dump BIOS confrontati col port coreboot, non analizzati a fondo |
-| 2. [Modifiche via software](docs/2-modifiche-software.md) | Patch, lettura e scrittura con `ifu` e `Fpt`, rischi | **Sulla scheda c'è `EC-V0.4.0-all-keys.bin`**, tasti e combinazioni confermati. Quattro flash riusciti, hash del dump non registrato. Causa dei brick segnalati trovata nel codice di `ifu`, non riprodotta |
-| 3. [Curve della ventola](docs/3-curve-ventola.md) | Curva dell'EC, modi, rampa, valutazione | Decodificata e provata in emulatore. **Nessuna misura sulla ventola.** Isteresi inattiva e duty alto già con poco carico |
-| 4. [Controllo ventola da ACPI](docs/4-ventola-acpi.md) | Cosa fa l'ACPI, scrittura dello spazio EC, vie possibili | L'ACPI di fabbrica non comanda nulla. **La curva è scrivibile dall'OS**, dal codice: mai provato sulla scheda |
-| 5. [Studio dell'hardware](docs/5-hardware.md) | EC, `EC_SPI1`, connettore tastiera, chip BIOS, ventola | Da foto, datasheet e firmware. `EC_SPI1`: 4 contatti su 10 sono FSPI |
-| 6. [Modifiche via hardware e misure mancanti](docs/6-modifiche-hardware.md) | Misure da fare, ISP con RP2040, programmatore, recovery | Niente provato sulla scheda. La recovery è descritta, mai eseguita. **Prossimo passo:** chip di ricambio programmato al banco |
-| 7. [Coreboot](docs/7-coreboot.md) | Port di terze parti, riscontro con la scheda, ordine delle operazioni | Non accettato upstream. Manufacturing mode confermato, Boot Guard attivo. Immagine compilata, mai scritta: tutto in [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot) |
-| 8. [Ventole: analisi del firmware](docs/8-ventole-firmware.md) | Catena di lettura, problemi di letture e impostazioni, correzioni proposte | Errori di temperatura ignorati, giri mai letti, isteresi inattiva. Correzione provata solo in emulatore, nessuna immagine generata |
+| 1. [Dump and firmware analysis](docs/1-firmware-dump.md) | Files and hashes, architecture, CRC, keyboard, comparison between builds | EC decoded for keyboard and fan. BIOS dumps compared with the coreboot port, not analysed in depth |
+| 2. [Software changes](docs/2-software-flashing.md) | Patches, reading and writing with `ifu` and `Fpt`, risks | **`EC-V0.4.0-all-keys.bin` is on the board**, keys and combinations confirmed. Four successful flashes, dump hash not recorded. The cause of the reported bricks was found in `ifu`'s code, not reproduced |
+| 3. [Fan curve](docs/3-fan-curve.md) | EC curve, modes, ramp, assessment | Decoded and tested in the emulator. **No measurement on the fan.** Hysteresis inactive and high duty even under light load |
+| 4. [Fan control from ACPI](docs/4-fan-acpi.md) | What the ACPI does, writing the EC space, possible routes | The factory ACPI controls nothing. **The curve is writable from the OS**, according to the code: never tried on the board |
+| 5. [Hardware study](docs/5-hardware.md) | EC, `EC_SPI1`, keyboard connector, BIOS chip, fan | From photos, datasheets and firmware. `EC_SPI1`: 4 of 10 contacts are FSPI |
+| 6. [Hardware changes and recovery](docs/6-hardware-and-recovery.md) | Missing measurements, ISP with RP2040, programmers, recovery, spare chip | Nothing tried on the board. Recovery is described, never performed. **Next step:** spare chip programmed on the bench ([`RECOVERY.md`](RECOVERY.md)) |
+| 7. [Coreboot](docs/7-coreboot.md) | Third-party port, checks against the board, order of operations | Not accepted upstream. Manufacturing mode confirmed, Boot Guard active. Image built, never written: everything is in [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot) |
+| 8. [Fans: firmware analysis](docs/8-fan-firmware.md) | Read chain, reading and settings problems, proposed fixes | Temperature errors ignored, RPM never read, hysteresis inactive. Fixes tested only in the emulator, no image generated |
 
-**Eseguito sulla X210AI:** `ifu.efi` in lettura e quattro flash, l'ultimo con `all-keys`. `Fpt.efi` è stato solo disassemblato.
+**Done on the X210AI:** `ifu.efi` read and four flashes, the last one with `all-keys`. `Fpt.efi` has only been disassembled.
 
-## Prossimi passi
+## Next steps
 
-1. **Prova di disaster recovery:** comprare un IT5571E-128 e programmarlo con un programmatore dedicato, fuori dalla scheda, con il proprio dump. Va fatta prima di scrivere altre modifiche nell'EC ([6.7](docs/6-modifiche-hardware.md#prova-di-disaster-recovery-al-banco), [TODO](TODO.md#prova-di-disaster-recovery-su-chip-di-ricambio-in-ordine)).
-2. Registrare l'hash del dump di `all-keys` ([conferma](firmware/README.md#conferma)).
-3. Leggere lo spazio EC con `ec_sys`, a riposo e sotto carico: non scrive nulla e chiude il caso dei 100 °C ([4.4](docs/4-ventola-acpi.md#44-prova-in-sola-lettura)).
-4. Provare la scrittura di un punto della curva ([4.5](docs/4-ventola-acpi.md#45-prova-in-scrittura)).
-5. Misure sulla scheda, in ordine di utilità ([6.1](docs/6-modifiche-hardware.md#61-misure-mancanti)): prima i 15 segnali verso il connettore tastiera, poi il cablaggio RP2040 con `isp id` e `isp read`. Niente scritture prima ([6.3](docs/6-modifiche-hardware.md#63-guida-rp2040-isp-dal-connettore-tastiera)).
-6. Verifiche sulla ventola, dopo la prova di recovery: PWM, tachimetro e tensioni sul connettore con il multimetro ([TODO](TODO.md#sessione-sullhardware-ventola-in-ordine), [5.5](docs/5-hardware.md#55-ventola)).
-7. Per coreboot: seguire la guida di [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot), non ancora pubblica ([parte 7](docs/7-coreboot.md)).
+1. **Disaster recovery test:** the blank **IT5571E-128** (LQFP-128) has been ordered and is awaited; an RP2040 and an RP2350 board are on hand for ISP. Program the chip with a dedicated programmer, off the board, with the board's own dump. It must be done before writing any more changes to the EC ([`RECOVERY.md`](RECOVERY.md), [TODO](TODO.md#disaster-recovery-test-on-a-spare-chip-in-order)).
+2. Record the hash of the `all-keys` dump ([confirmation](firmware/README.md#confirmation)).
+3. Read the EC space with `ec_sys`, at idle and under load: it writes nothing and closes the 100 °C case ([4.4](docs/4-fan-acpi.md#44-read-only-test)).
+4. Try writing one point of the curve ([4.5](docs/4-fan-acpi.md#45-write-test)).
+5. Measurements on the board, most useful first ([6.1](docs/6-hardware-and-recovery.md#61-missing-measurements)): first the 15 signals to the keyboard connector, then the RP2040 wiring with `isp id` and `isp read`. No writes before that ([6.3](docs/6-hardware-and-recovery.md#63-rp2040-guide-isp-from-the-keyboard-connector)).
+6. Fan checks, after the recovery test: PWM, tachometer and voltages on the connector with the multimeter ([TODO](TODO.md#hardware-session-fan-in-order), [5.5](docs/5-hardware.md#55-fan)).
+7. For coreboot: follow the guide in [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot) ([part 7](docs/7-coreboot.md)).
 
-Elenco completo in [`TODO.md`](TODO.md).
+Full list in [`TODO.md`](TODO.md).
 
-## Struttura della repo
+## Repository layout
 
-| Percorso | Contenuto |
+| Path | Contents |
 |---|---|
-| [`docs/`](docs/) | Le otto parti |
-| [`firmware/`](firmware/README.md) | Versione del produttore, immagini patchate, versioni da non usare, hash |
-| [`dumps/`](dumps/README.md) | Letture di EC e BIOS dalla scheda, con hash |
-| `tools/` | `patch_keyboard.py`, disassembler `i8051.py`, [emulatore](tools/emulator/README.md) |
-| [`usb-tools/`](usb-tools/README.md) | UEFI Shell e `fe.nsh`. `ifu.efi` e `Fpt.efi` sono proprietari e non inclusi: il README dice dove trovarli |
-| `refs/` | Immagini, foto e note sul datasheet |
-| [`storico/`](storico/README.md) | Tutti i dati usati nel progetto, da sfoltire |
+| [`GUIDE.md`](GUIDE.md) | Guide for third parties: modifying your own EC with ready-made images, the script or by hand |
+| [`RECOVERY.md`](RECOVERY.md) | Disaster recovery: which spare EC chip to buy and how to prepare it |
+| [`TODO.md`](TODO.md) | Open tasks, done list and safety rules |
+| [`docs/`](docs/) | The eight parts |
+| [`firmware/`](firmware/README.md) | Vendor version, patched images, versions not to use, hashes, draft SSDT |
+| [`dumps/`](dumps/README.md) | EC and BIOS reads from the board, with hashes |
+| `tools/` | `patch_keyboard.py`, the `i8051.py` disassembler, the [emulator](tools/emulator/README.md), the OS-side `host/ec_fan.py` |
+| [`usb-tools/`](usb-tools/README.md) | UEFI Shell and `fe.nsh`. `ifu.efi` and `Fpt.efi` are proprietary and not included: the README says where to find them |
+| `refs/` | Images, photos and datasheet notes ([`DATASHEETS.md`](refs/DATASHEETS.md)) |
+| [`history/`](history/README.md) | Archive of all the data used in the project: raw diagnostics, vendor package, early reports, work scripts. Not needed to flash |
 
-## Strumenti e convenzioni
+## Tools and conventions
 
-- `python3 tools/patch_keyboard.py <dump V0.4.0> <cartella>`: genera le immagini. Con `--check <file>` controlla dimensione, reset, firma e CRC, non la correttezza del codice.
-- `python3 tools/emulator/run_tests.py`: esegue il codice reale del firmware su tutte le immagini patchate. `tools/emulator/selftest.py` prova le istruzioni dell'emulatore. Niente dipendenze esterne.
-- `python3 tools/emulator/fan_check.py`: esegue il codice reale della ventola e controlla modi, rampa, isteresi e scrittura dallo spazio EC.
-- `python3 tools/emulator/fan_fix.py`: prova in memoria le correzioni della ventola, senza scrivere file.
-- `python3 tools/emulator/tach_read.py`: prova in memoria la sola lettura del tachimetro, senza scrivere file.
-- `python3 tools/emulator/host_ctl.py`: prova in memoria la patch per il controllo della ventola dall'OS.
-- `tools/host/ec_fan.py`: stato della ventola dall'OS, log per le misure, lettura I2EC del tachimetro ([4.8](docs/4-ventola-acpi.md#48-strumento-dallos)).
-- `firmware/acpi/x210ai-fan.asl`: bozza di SSDT con ventola ACPI 4.0 e temperatura vera ([4.7](docs/4-ventola-acpi.md#47-ssdt-ventola-acpi-40)).
-- `python3 tools/emulator/fan_sim.py`: fa girare il task ventola con un modello dell'hardware (driver, ventola, tachimetro, temperatura) e confronta le ipotesi. Come funziona l'emulatore: [`tools/emulator/README.md`](tools/emulator/README.md).
-- `python3 tools/i8051.py <bin> 0 <start_hex> <end_hex>`: disassembler 8051 minimale, senza dipendenze. `tools/output/strings.txt` e `tools/output/key-regions.asm` sono artefatti generati.
-- Commit raggruppati per sessione. `inputs/` resta in locale e non è nella repo. Hash e sezioni del datasheet in `refs/DATASHEETS.md`.
+- `python3 tools/patch_keyboard.py <V0.4.0 dump> <directory>`: generates the images. With `--check <file>` it checks size, reset, signature and CRC, not whether the code is correct.
+- `python3 tools/emulator/run_tests.py`: runs the real firmware code on all the patched images. `tools/emulator/selftest.py` tests the emulator's instructions. No external dependencies.
+- `python3 tools/emulator/fan_check.py`: runs the real fan code and checks modes, ramp, hysteresis and writes from the EC space.
+- `python3 tools/emulator/fan_fix.py`: tests the fan fixes in memory, without writing files.
+- `python3 tools/emulator/tach_read.py`: tests the tachometer read alone, in memory, without writing files.
+- `python3 tools/emulator/host_ctl.py`: tests the patch for fan control from the OS, in memory.
+- `tools/host/ec_fan.py`: fan status from the OS, logging for measurements, I2EC read of the tachometer ([4.8](docs/4-fan-acpi.md#48-os-side-tool)).
+- `firmware/acpi/x210ai-fan.asl`: draft SSDT with an ACPI 4.0 fan and the real temperature ([4.7](docs/4-fan-acpi.md#47-ssdt-acpi-40-fan)).
+- `python3 tools/emulator/fan_sim.py`: runs the fan task with a model of the hardware (driver, fan, tachometer, temperature) and compares the hypotheses. How the emulator works: [`tools/emulator/README.md`](tools/emulator/README.md).
+- `python3 tools/i8051.py <bin> 0 <start_hex> <end_hex>`: minimal 8051 disassembler, no dependencies. `tools/output/strings.txt` and `tools/output/key-regions.asm` are generated artefacts.
+- Commits are grouped by session. `inputs/` stays local and is not in the repo. Hashes and datasheet sections are in `refs/DATASHEETS.md`.
 
-## Licenza
+## License
 
-Script, strumenti e documentazione di questa repo sono distribuiti con licenza [GPL-2.0](LICENSE).
+The scripts, tools and documentation in this repo are distributed under the [GPL-2.0](LICENSE) license.
 
-Restano dei rispettivi autori, con le loro condizioni:
+These remain the property of their respective authors, under their own terms:
 
-- i firmware EC del produttore (`firmware/vendor/`, `storico/produttore/`) e i dump letti dalla scheda (`dumps/ec/`); le immagini patchate in `firmware/patched/` sono derivate da questi;
-- le pagine del datasheet ITE in `refs/datasheet/` e `refs/img/it5571-pinout-lqfp128.png`, riprodotte solo come riferimento;
-- i file in `storico/riferimenti/`, con link al progetto di origine in [`storico/README.md`](storico/README.md);
-- la UEFI Shell in `usb-tools/EFI/` (EDK2, licenza BSD).
+- the vendor EC firmware (`firmware/vendor/`, `history/vendor/`) and the dumps read from the board (`dumps/ec/`); the patched images in `firmware/patched/` are derived from them;
+- the ITE datasheet pages in `refs/datasheet/` and `refs/img/it5571-pinout-lqfp128.png`, reproduced only as a reference;
+- the files in `history/references/`, with links to their source projects in [`history/README.md`](history/README.md);
+- the UEFI Shell in `usb-tools/EFI/` (EDK2, BSD license).

@@ -4,7 +4,7 @@
 # Usage: host_ctl.py
 #
 # It writes no file on purpose: this is a design check, not an image to flash.
-# See docs/8-ventole-firmware.md, section 8.8, and firmware/acpi/x210ai-fan.asl.
+# See docs/8-fan-firmware.md, section 8.8, and firmware/acpi/x210ai-fan.asl.
 #
 # Protocol, EC offsets written with ACPI command 0x81:
 #   0xC9  requested duty, 0-152 (CTR1 = 100 %)

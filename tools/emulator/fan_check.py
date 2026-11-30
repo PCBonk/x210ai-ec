@@ -3,7 +3,7 @@
 # Usage: fan_check.py [image]    default: firmware/patched/EC-V0.4.0-all-keys.bin
 #
 # Registers are plain memory: a pass covers the firmware logic, not the fan or the pins.
-# See docs/3-curve-ventola.md section 3.3.
+# See docs/3-fan-curve.md section 3.3.
 import os
 import sys
 

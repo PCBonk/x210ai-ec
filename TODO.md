@@ -1,174 +1,177 @@
 # TODO — X210AI EC (IT5571)
 
-Stato al 2026-11-08: sulla scheda c'è `EC-V0.4.0-all-keys.bin`, con tasti ISO e JIS, scambio Fn↔L-Ctrl, Back, Forward, ThinkVantage, rilascio di Fn e combinazioni con Fn confermati. Versioni e procedure in [`firmware/README.md`](firmware/README.md), analisi nelle parti di [`docs/`](README.md#parti-del-progetto). Per la ventola, patch, SSDT e strumento lato OS sono pronti ma mai usati sulla scheda.
+Status on 2026-11-08: `EC-V0.4.0-all-keys.bin` is on the board, with ISO and JIS keys, Fn↔L-Ctrl swap, Back, Forward, ThinkVantage, Fn release and Fn combinations confirmed. Versions and procedures in [`firmware/README.md`](firmware/README.md), analysis in the parts of [`docs/`](README.md#parts-of-the-project). For the fan, patches, SSDT and OS-side tool are ready but never used on the board.
 
-Dal 2026-11-09 il prossimo passo è la **prova di disaster recovery** su un chip EC di ricambio, programmato al banco con un programmatore dedicato. Serve ad avere un ripristino provato prima di scrivere altre modifiche nell'EC. Le verifiche sulla ventola (PWM, tachimetro, tensioni con il multimetro) vengono dopo.
+Since 2026-11-09 the next step is the **disaster recovery test** on a spare EC chip, programmed on the bench with a dedicated programmer ([`RECOVERY.md`](RECOVERY.md)). The point is to have a tested way back before writing any more changes to the EC. The fan checks (PWM, tachometer, voltages with the multimeter) come after.
 
-## Prova di disaster recovery su chip di ricambio, in ordine
+**Hardware on hand (2026-11-30):** an RP2040 board and an RP2350 board, available for the ISP route from the keyboard connector (docs 6.3; the ISP firmware is built for the RP2040, the RP2350 is untested). The blank IT5571E-128 chip has been ordered and is awaited. Details: [`RECOVERY.md`](RECOVERY.md#hardware-on-hand).
 
-Obiettivo: saper programmare un IT5571 con il proprio firmware fuori dalla scheda, prima di scrivere altre modifiche nell'EC. Se una modifica rende la scheda inutilizzabile e l'ISP non basta, la via finale è sostituire il chip con uno già programmato e verificato ([docs 6.6, 6.7](docs/6-modifiche-hardware.md#67-chip-di-ricambio)). Niente di questo tocca la scheda.
+## Disaster recovery test on a spare chip, in order
 
-**1. Acquisto**
+Goal: be able to program an IT5571 with the board's own firmware off the board, before writing any more changes to the EC. If a change makes the board unusable and ISP is not enough, the final route is to replace the chip with one already programmed and verified ([docs 6.6, 6.7](docs/6-hardware-and-recovery.md#67-spare-ec-chip)). Nothing here touches the board.
 
-- [ ] Chip **IT5571E-128**, package **LQFP-128** (14×14 mm, passo 0,4 mm): LCSC `IT5571E-128/CX` (C24833823) o AliExpress/eBay. **Non** la versione VFBGA `IT5571VG-128`, che non va sulla piazzola. Meglio due pezzi: uno per le prove, uno di scorta
-- [ ] Alla consegna, foto del marking e confronto con il chip sulla scheda (rev. 2). Annotare fornitore, prezzo e marking in docs 6.7
-- [ ] Programmatore dedicato con **IT5571E nella lista dei chip supportati**, verificata sul sito o nel software del produttore **prima** dell'acquisto. Il T48 non supporta i chip EC ITE (docs 6.7). Annotare modello, versione del software e voce scelta
-- [ ] Zoccolo o adattatore **LQFP-128 passo 0,4 mm** compatibile con quel programmatore
+**1. Purchase**
 
-**2. Prove al banco, sul chip di prova**
+- [x] Order blank **IT5571E-128** chips, **LQFP-128** package (14×14 mm, 0.4 mm pitch): manufacturer part `IT5571E-128/CX`, JLCPCB/LCSC **C24833823**, or AliExpress/eBay. **Not** the VFBGA `IT5571VG-128` (C7429720), which does not fit the footprint. Ideally two: one for the tests, one as the spare. **Ordered, awaiting delivery (2026-11-30)**
+- [ ] On delivery, photograph the marking and compare it with the chip on the board (rev. 2). Note supplier, price and marking in `RECOVERY.md`
+- [ ] Dedicated programmer with **IT5571E in its list of supported chips**, checked on the manufacturer's site or software **before** buying. The T48 does not support ITE EC chips (docs 6.7). Note model, software version and chosen entry
+- [ ] **LQFP-128 0.4 mm pitch** socket or adapter compatible with that programmer
 
-- [ ] Leggere l'ID del chip e la flash vuota. Salvare la lettura e annotare il valore dei byte vuoti
-- [ ] Scrivere `dumps/ec/EC-V0.4.0-20250723-lettura1.bin` (firmware originale `V0.4.0`, 128 KiB)
-- [ ] Rileggere e confrontare: SHA256 uguale a quello di `dumps/SHA256SUMS`. Ripetere la lettura due volte
-- [ ] Cancellare, riscrivere `firmware/patched/EC-V0.4.0-all-keys.bin`, rileggere e confrontare con `firmware/SHA256SUMS`
-- [ ] Controllare se il programmatore gestisce le zone protette (P0BA0R/P0BA1R, [`refs/datasheet/`](refs/datasheet/README.md), pagine 158-159). La lettura deve contenere la 16B-signature a `0x40` (docs 1)
-- [ ] Annotare tempi, impostazioni e messaggi del software: diventano la procedura di docs 6.7
+**2. Bench tests, on the test chip**
 
-**3. Chip di scorta**
+- [ ] Read the chip ID and the blank flash. Save the read and note the value of the blank bytes
+- [ ] Write `dumps/ec/EC-V0.4.0-20250723-read1.bin` (original `V0.4.0` firmware, 128 KiB)
+- [ ] Read back and compare: SHA256 equal to the one in `dumps/SHA256SUMS`. Repeat the read twice
+- [ ] Erase, rewrite `firmware/patched/EC-V0.4.0-all-keys.bin`, read back and compare with `firmware/SHA256SUMS`
+- [ ] Check whether the programmer handles the protected areas (P0BA0R/P0BA1R, [`refs/datasheet/`](refs/datasheet/README.md), pages 158-159). The read must contain the 16B-signature at `0x40` (docs 1)
+- [ ] Note times, settings and software messages: they become the procedure in `RECOVERY.md`
 
-- [ ] Programmare il secondo chip con il firmware originale `V0.4.0`, verificarlo e conservarlo in una bustina antistatica etichettata con nome e hash
-- [ ] Scrivere in docs 6.6 la procedura completa: quando usare `ifu`, quando l'ISP dal connettore tastiera, quando la sostituzione del chip
+**3. Spare chip**
 
-**4. Dopo la prova**
+- [ ] Program the second chip with the original `V0.4.0`, verify it and keep it in an antistatic bag labelled with name and hash
+- [ ] Write the full procedure in docs 6.6: when to use `ifu`, when ISP from the keyboard connector, when to replace the chip
 
-- [ ] Riprendere le verifiche sulla ventola (sezione sotto), poi la patch EC della ventola. Il punto 5 della sezione sotto richiede questa prova conclusa
+**4. After the test**
 
-## Sessione sull'hardware: ventola, in ordine
+- [ ] Resume the fan checks (section below), then the EC fan patch. Step 5 of the section below requires this test to be finished
 
-**Rinviata a dopo la prova di disaster recovery.** Le verifiche servono a determinare PWM, tachimetro e tensioni sul connettore della ventola con il multimetro (punto 2), prima di qualsiasi patch.
+## Hardware session: fan, in order
 
-Ogni passo usa i risultati del precedente. Strumento: `tools/host/ec_fan.py` (docs 4.8). Ipotesi da confrontare: docs 5.5 e 8.7.
+**Postponed until after the disaster recovery test.** The checks are to determine PWM, tachometer and voltages on the fan connector with the multimeter (step 2), before any patch.
 
-**1. Letture dall'OS, nessuna modifica**
+Each step uses the results of the previous one. Tool: `tools/host/ec_fan.py` (docs 4.8). Hypotheses to compare: docs 5.5 and 8.7.
 
-- [ ] `sudo modprobe ec_sys`, poi `ec_fan.py status`: modo `0x10`, curva di fabbrica, `0xC9-0xCA` a 0 (offset scelti per la patch 8.8, devono restare a 0)
-- [ ] `ec_fan.py log --out riposo.csv` 5 minuti a riposo, poi `carico.csv` con 22 thread: temperatura EC contro `coretemp`, duty. Serve anche per il caso dei 54 °C fissi (parte 3)
-- [ ] `ec_fan.py i2ec` a riposo e sotto carico. Controlla l'ID del chip prima di continuare. Un conteggio che segue il duty dimostra che il tachimetro arriva a EC 47 e dà già i giri. Fisso o `FF`: nessuna conclusione (L8), si passa al punto 2. Guardare anche `GPCRD6` (deve essere `0x00`) e i bit di dato valido in `TSWCTLR`/`ZINTSCR`
+**1. Reads from the OS, no changes**
 
-**2. Ventola e connettore, senza scollegare nulla**
+- [ ] `sudo modprobe ec_sys`, then `ec_fan.py status`: mode `0x10`, factory curve, `0xC9-0xCA` at 0 (offsets chosen for patch 8.8, they must stay 0)
+- [ ] `ec_fan.py log --out idle.csv` for 5 minutes at idle, then `load.csv` with 22 threads: EC temperature against `coretemp`, duty. Also needed for the case of the fixed 54 °C (part 3)
+- [ ] `ec_fan.py i2ec` at idle and under load. It checks the chip ID before continuing. A count that follows the duty proves that the tachometer reaches EC 47 and already gives the RPM. Fixed or `FF`: no conclusion (L8), move to step 2. Also look at `GPCRD6` (must be `0x00`) and the data-valid bits in `TSWCTLR`/`ZINTSCR`
 
-- [ ] Contare le ventole collegate, fotografare connettore e fili: 3 o 4 fili, colori. La foto di [tpart.net](https://www.tpart.net/product/x210ai-custom-fan/) mostra 3 fili, ma è la ventola in vendita
-- [ ] A scheda spenta, senza alimentatore né batteria: cicalino dal retro del connettore verso massa, EC 47 (TACH0A, forse con resistenza in serie), EC 24 (PWM0). Con 3 fili nessun pin dovrebbe arrivare a EC 24. Annotare il componente tra EC 24 e il filo +V (MOSFET o regolatore)
-- [ ] Con la ventola accesa, sotto il 100 % di duty: multimetro in V e in Hz, o analizzatore, su +V e TACH, a riposo e sotto carico. Confrontare con la tabella di docs 8.7:
-  - 20 kHz su +V: alimentazione commutata
-  - 0 Hz su +V con tensione che cambia col carico: driver lineare
-  - TACH a 2 impulsi per giro: frequenza che segue i giri. Raffiche a 20 kHz: commutata
-- [ ] Misurare anche EC 24, 25, 47, 48: PWM a 20 kHz confermato, tachimetro presente
-- [ ] Aggiornare `tools/emulator/fan_plant.py` (driver, impulsi per giro, giri massimi) e rilanciare `fan_sim.py`. Con un driver commutato il tachimetro va riprogettato (filtro o lettura solo al 100 %)
+**2. Fan and connector, without disconnecting anything**
 
-**3. Curva reale della ventola** (docs 3.5, 4.5)
+- [ ] Count the connected fans, photograph connector and wires: 3 or 4 wires, colours. The [tpart.net](https://www.tpart.net/product/x210ai-custom-fan/) photo shows 3 wires, but it is the fan for sale
+- [ ] Board off, no charger or battery: continuity from the back of the connector to ground, EC 47 (TACH0A, maybe with a series resistor), EC 24 (PWM0). With 3 wires no pin should reach EC 24. Note the component between EC 24 and the +V wire (MOSFET or regulator)
+- [ ] With the fan running, below 100 % duty: multimeter in V and in Hz, or logic analyser, on +V and TACH, at idle and under load. Compare with the table in docs 8.7:
+  - 20 kHz on +V: switched supply
+  - 0 Hz on +V with a voltage that changes with load: linear driver
+  - TACH at 2 pulses per revolution: frequency that follows the RPM. Bursts at 20 kHz: switched
+- [ ] Also measure EC 24, 25, 47, 48: PWM at 20 kHz confirmed, tachometer present
+- [ ] Update `tools/emulator/fan_plant.py` (driver, pulses per revolution, maximum RPM) and rerun `fan_sim.py`. With a switched driver the tachometer has to be redesigned (filter, or read only at 100 %)
 
-- [ ] Con `ec_sys write_support=1`, prova di un punto della tabella (docs 4.5): conferma che il comando `0x81` arriva alla curva
-- [ ] Modo manuale `0x90`, duty da 0 a 152 a passi: giri (da `i2ec` o dal TACH in Hz), rumore, duty minimo di avvio da fermo e di arresto. **Tornare a `0x10` prima di qualsiasi sospensione**
-- [ ] Verificare che i valori scritti nella tabella sopravvivano a riavvio e sospensione
-- [ ] Scegliere la nuova curva. Mettere i giri misurati in `_FPS` di `firmware/acpi/x210ai-fan.asl` e il duty minimo di avvio in `fan_plant.py`
+**3. Real fan curve** (docs 3.5, 4.5)
 
-**4. SSDT senza patch EC** (docs 4.7)
+- [ ] With `ec_sys write_support=1`, try one table point (docs 4.5): confirms that command `0x81` reaches the curve
+- [ ] Manual mode `0x90`, duty from 0 to 152 in steps: RPM (from `i2ec` or from TACH in Hz), noise, minimum start duty from standstill and stop duty. **Go back to `0x10` before any suspend**
+- [ ] Check that the values written to the table survive reboot and suspend
+- [ ] Choose the new curve. Put the measured RPM into `_FPS` of `firmware/acpi/x210ai-fan.asl` and the minimum start duty into `fan_plant.py`
 
-- [ ] `iasl firmware/acpi/x210ai-fan.asl`, caricarla con l'hook `acpi_override` di mkinitcpio, riavviare
-- [ ] `dmesg`: tabella accettata. `XTZ0` deve dare la temperatura vera, `XFAN` deve comparire come sesta ventola
-- [ ] Scrivere `cur_state` del suo `cooling_device`: con `ec_fan.py status`, `0xC9` deve cambiare e `0xCA` valere 255. La ventola non deve cambiare, perché senza patch quei byte non hanno effetto
-- [ ] Verificare se il kernel 7.3 espone i giri di `_FST` in hwmon
+**4. SSDT without EC patch** (docs 4.7)
 
-**5. Patch EC e flash** (docs 8.5, 8.6, 8.8)
+- [ ] `iasl firmware/acpi/x210ai-fan.asl`, load it with mkinitcpio's `acpi_override` hook, reboot
+- [ ] `dmesg`: table accepted. `XTZ0` must give the real temperature, `XFAN` must appear as a sixth fan
+- [ ] Write `cur_state` of its `cooling_device`: with `ec_fan.py status`, `0xC9` must change and `0xCA` read 255. The fan must not change, because without the patch those bytes have no effect
+- [ ] Check whether kernel 7.3 exposes the `_FST` RPM in hwmon
 
-- [ ] Decidere il contenuto: tachimetro (8.6), controllo dall'host (8.8), correzioni della curva (8.5), e la soglia `SAFE_C`
-- [ ] Unire `host_ctl.py` e `fan_fix.py`, che si agganciano entrambi a `0xB60B` e `0xBB36`: isteresi, poi scelta tra richiesta e curva. Rifare tutte le prove e gli scenari del simulatore
-- [ ] Estendere `tools/patch_keyboard.py` per scrivere l'immagine: CRC, firma, regole di docs 2.1
-- [ ] Prima del flash, una via di recovery provata: chip di ricambio programmato al banco (sezione sopra), ISP via RP2040 in sola lettura o programmatore (parte 5 e 6)
-- [ ] Dopo il flash: `status` con i giri in `0x74`, `request 30 --timer 5` e scadenza, `request --forever` e sospensione (al risveglio deve tornare la curva), `auto`, SSDT con la patch
+**5. EC patch and flash** (docs 8.5, 8.6, 8.8)
 
-## Da fare
+- [ ] Decide the contents: tachometer (8.6), host control (8.8), curve fixes (8.5), and the `SAFE_C` threshold
+- [ ] Merge `host_ctl.py` and `fan_fix.py`, which both hook `0xB60B` and `0xBB36`: hysteresis, then the choice between request and curve. Redo all the tests and the simulator scenarios
+- [ ] Extend `tools/patch_keyboard.py` to write the image: CRC, signature, rules of docs 2.1
+- [ ] Before the flash, a tested recovery route: spare chip programmed on the bench (section above), ISP via RP2040 read-only, or a programmer (parts 5 and 6)
+- [ ] After the flash: `status` with the RPM in `0x74`, `request 30 --timer 5` and expiry, `request --forever` and suspend (on resume the curve must come back), `auto`, SSDT with the patch
+
+## To do
 
 ### Repo
 
-- [ ] Tagliare da `storico/` le parti inutili (`storico/README.md`)
+- [ ] Prune the parts of `history/` that are no longer useful (`history/README.md`)
 
-### Parte 1: dump e firmware
+### Part 1: dump and firmware
 
-- [ ] Registrare l'hash del dump di `all-keys`: deve iniziare con `d96e1b3e6a4f`, poi salvarlo in `dumps/ec/`
-- [ ] Decodificare cosa cambia tra `EC0416` e `V0.4.0` (driver SMBus, logica banchi 1 e 2)
-- [ ] Capire se il CRC viene controllato dalla boot ROM
-- [ ] Analizzare `dumps/bios/BIOS-X210AI-20261104-lettura1.bin` (32 MiB, due letture identiche) prima di considerarlo immagine di recovery
+- [ ] Record the hash of the `all-keys` dump: it must start with `d96e1b3e6a4f`, then save it in `dumps/ec/`
+- [ ] Decode what changes between `EC0416` and `V0.4.0` (SMBus driver, bank 1 and 2 logic)
+- [ ] Find out whether the boot ROM checks the CRC
+- [ ] Analyse `dumps/bios/BIOS-X210AI-20261104-read1.bin` (32 MiB, two identical reads) before treating it as a recovery image
 
-### Parte 2: modifiche via software
+### Part 2: software changes
 
-- [ ] Trovare `MTLH-NB06_B0.2.bin` e usare `storico/diagnostica-20261017/acpi.dat`, per chiudere l'analisi del brick in `ifu`: byte residuo su porta 0x62 → `EC ACK Fail` → cancellazione del blocco 0 → `Verify Fail`
+- [ ] Find `MTLH-NB06_B0.2.bin` and use `history/diagnostics-20261017/acpi.dat` to close the analysis of the brick in `ifu`: leftover byte on port 0x62 → `EC ACK Fail` → erase of block 0 → `Verify Fail`
 
-### Parte 3: curve della ventola
+### Part 3: fan curve
 
-Misure e scelta della curva: sessione sull'hardware, punto 3.
+Measurements and choice of the curve: hardware session, step 3.
 
+- [ ] Find out why in the first test the EC temperature stayed at 54 °C: 2 minutes of fast reads (52 bytes per second) against 2 minutes of slow reads, at idle (docs 8.2, `history/fan-test-20261107/`)
+- [ ] Decode `0x04FB` and `0x00C2`, which hold the fan stopped through `0xCE71`
 
-- [ ] Capire perché nella prima prova la temperatura EC è rimasta a 54 °C: 2 minuti di letture rapide (52 byte al secondo) contro 2 minuti di letture lente, a riposo (docs 8.2, `storico/test-ventola-20261107/`)
-- [ ] Decodificare `0x04FB` e `0x00C2`, che tengono ferma la ventola tramite `0xCE71`
+### Part 4: ACPI control
 
-### Parte 4: controllo ACPI
+- [ ] Decide the final route: EC patch with SSDT (session above) or coreboot, which can include the same methods in `ec.asl` (docs 4.3)
 
-- [ ] Decidere la via definitiva: patch EC con SSDT (sessione sopra) o coreboot, che può includere gli stessi metodi in `ec.asl` (docs 4.3)
+### Part 8: fan firmware analysis
 
-### Parte 8: analisi del firmware delle ventole
+I2EC read, patch and flash: hardware session, steps 1 and 5.
 
-Lettura I2EC, patch e flash: sessione sull'hardware, punti 1 e 5.
+- [ ] Evaluate the fail-safe at boot: the first PECI reads may fail
+- [ ] Also cover the case of a stalled OOB channel, currently excluded from the error check
+- [ ] Decide whether to add a thermal threshold in the EC (L5 in docs 8.2)
 
+### Parts 5 and 6: hardware
 
-- [ ] Valutare il fail-safe all'avvio: le prime letture PECI possono fallire
-- [ ] Coprire anche il caso con il canale OOB fermo, oggi escluso dal controllo errori
-- [ ] Decidere se aggiungere una soglia termica nell'EC (L5 in docs 8.2)
+Full list of measurements in docs 6.1. The fan is in the hardware session, step 2.
 
-### Parte 5 e 6: hardware
+- [ ] Continuity test of the 15 KSO/KSI signals from the keyboard connector to the EC pins (docs 6.3; KSO1 photo = contact 16, schematic = 18). Completes the EPP map for the RP2040
+- [ ] ISP via RP2040 READ-ONLY: `isp hello / lines / enter --mode powerup / id / read -o x210ai-ec.bin -s 128 --no-exit`. Never `write` before the dump is verified
+- [ ] Measure `EC_SPI1` contacts 1, 3, 7, 8, 9, 10 (ground, EC 119 = GPG6, EC 100 = GPG2, SMBus 87/88, 115/116, 117/118). FSPI already mapped on contacts 2, 4, 5, 6
+- [ ] Measure whether the board has an external pull-up on the HOTKEY line
+- [ ] Look at the BIOS chip: marking and package size. Model and voltage already read: W25Q256JW, 1.8 V
+- [ ] Get the WSON-8 adapter for the T48 and set up the second PC with Xgpro
 
-Elenco completo delle misure in docs 6.1. La ventola è nella sessione sull'hardware, punto 2.
+### Part 7: coreboot
 
-- [ ] Cicalino 15 segnali KSO/KSI dal connettore tastiera ai pin EC (docs 6.3; KSO1 foto = contatto 16, schema = 18). Chiude la mappa EPP per RP2040
-- [ ] ISP via RP2040 in SOLA lettura: `isp hello / lines / enter --mode powerup / id / read -o x210ai-ec.bin -s 128 --no-exit`. Mai `write` prima di verificare il dump
-- [ ] Misurare `EC_SPI1` contatti 1, 3, 7, 8, 9, 10 (massa, EC 119 = GPG6, EC 100 = GPG2, SMBus 87/88, 115/116, 117/118). FSPI già mappata sui contatti 2, 4, 5, 6
-- [ ] Misurare se la scheda ha un pull-up esterno sulla linea HOTKEY
-- [ ] Guardare il chip BIOS: marking e misura del package. Modello e tensione già letti: W25Q256JW, 1,8 V
-- [ ] Procurarsi l'adattatore WSON-8 per il T48 e preparare il secondo PC con Xgpro
+Reference: [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot), `docs/STATO.md`.
 
-### Parte 7: coreboot
+- [ ] Follow [CL 94886](https://review.coreboot.org/c/coreboot/+/94886): on 2026-11-06 it is `NEW`, with no Code-Review
 
-Riferimento: [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot) (non ancora pubblica), `docs/STATO.md`.
+## Done
 
-- [ ] Seguire la [CL 94886](https://review.coreboot.org/c/coreboot/+/94886): al 2026-11-06 è `NEW`, senza Code-Review
+- [x] BIOS dump: 33554432 bytes, sha256 `dd6e3116…4669`, two identical reads, valid flash descriptor at `0x10`
+- [x] Analysis of `usb-tools/ifu.efi` (ITE Flash Utility 2.3.1a, sha256 `16c08273…8176`): `ifu.efi /S 128` alone gives 0 bytes because the `0xFE` reset comes before `fclose`
+- [x] EC dump with `ifu.efi /S 128 /k /j`: original `V0.4.0` firmware of 2025-07-23
+- [x] CRC `0x4A-0x4B`: CRC-16/CMS over the image excluding the signature, confirmed on three builds (docs 1.3)
+- [x] `V0.4.0` patch with `tools/patch_keyboard.py` and verification with `tools/emulator/`
+- [x] Four successful flashes with `ifu`: `EC0416`, `iso-jis`, `iso-jis-fn-ctrl-swap`, `all-keys`
+- [x] ISO and JIS keys, Back, Forward and ThinkVantage confirmed with `evtest`
+- [x] Fn release before the key and Fn combinations confirmed on the board
+- [x] HOTKEY reaches GPH7 and contact 36 is grounded: deduced from the working swap, not measured
+- [x] Understand why `history/diagnostics-20261017/full_dump.bin` differs from `dumps/bios/`: descriptor and DevExp2 identical, only ME areas (data partitions) and BIOS (start of region) change, also between 04/11 and 06/11. Consistent with runtime data
+- [x] BIOS dumps removed from the repo and its history, GPS removed from the photos: the dumps stay local only
+- [x] Fan curve found in the EC firmware (`0xB841`, `0xB9E9`): 8 points from 40 to 80 °C
+- [x] EC write command: no filter on offsets (`0xD90E`), curve writable from the OS. From the code and the emulator, not yet tried on the board
+- [x] Fan modes, manual mode `0x90`, ramp dividers `0x4C/0x4D` and `0xCE90` decoded, hysteresis with no effect (`tools/emulator/fan_check.py`)
+- [x] Read-only tests with `ec_sys` at idle and under load: the EC temperature follows `coretemp`, duty 92 % with steady load, hunting confirmed (docs 8.2)
+- [x] Temperature chain: PECI GetTemp over eSPI OOB, errors ignored (`0x9508`), PECI codes read as 110 °C
+- [x] Fan fix tested in the emulator (`tools/emulator/fan_fix.py`), no image generated
+- [x] ACPI fan objects: `FAN0-4`, `TZ00` and `TFN1` do not reach the EC, `acpitz` is stuck at 27.85 °C
+- [x] Coreboot port compared with the dumps: identical flash layout, Boot Guard active, consistent EC RAM map
+- [x] Read `setpci -s 00:16.0 0x40.l` on the board: `90000255`, manufacturing mode confirmed
+- [x] Add the `_Q06`/`_Q07` events (brightness, `DHCF`) to `ec.asl`: patch in x210ai-coreboot, to be tried on the board
+- [x] MFIT on our own dump to disable Boot Guard: image built, not yet written. Never someone else's image
+- [x] Tachometer patch (docs 8.6, `tools/emulator/tach_read.py`): same registers as system76/ec, double read, raw count in `0x74-0x77`. Tested in the emulator
+- [x] Fan hardware simulator (docs 8.7, `fan_plant.py`, `fan_sim.py`): real task every 100 ms with driver, fan, tachometer and temperature modelled. Table of what to read on the connector for each hypothesis
+- [x] Host control patch (docs 8.8, `tools/emulator/host_ctl.py`): request and timer in `0xC9-0xCA`, curve above 85 °C, back to the curve on suspend or expiry. Tested in the emulator and the simulator
+- [x] Draft SSDT with ACPI 4.0 fan and a real thermal zone (docs 4.7, `firmware/acpi/x210ai-fan.asl`): compiles without warnings, never loaded
+- [x] OS-side tool `tools/host/ec_fan.py` (docs 4.8): `status` tested on the 17 October dump, the rest never run
+- [x] Repo translated into English and tidied up; spare chip to buy made explicit in `RECOVERY.md` (2026-11-30)
+- [x] Guide for third parties, `GUIDE.md`, with three paths (ready-made images, script, by hand) and the byte lists in `firmware/edits/`, each checked to reproduce the images in `firmware/patched/` (2026-11-30)
 
-## Fatto
+## Safety rules (docs 2.1, 2.2, 2.4, 4.6, 5.2)
 
-- [x] Dump BIOS: 33554432 byte, sha256 `dd6e3116…4669`, due letture identiche, flash descriptor valido a `0x10`
-- [x] Analisi di `usb-tools/ifu.efi` (ITE Flash Utility 2.3.1a, sha256 `16c08273…8176`): `ifu.efi /S 128` da solo dà 0 byte perché il reset `0xFE` precede `fclose`
-- [x] Dump EC con `ifu.efi /S 128 /k /j`: firmware originale `V0.4.0` del 2025-07-23
-- [x] CRC `0x4A-0x4B`: CRC-16/CMS sull'immagine esclusa la firma, confermato su tre build (docs 1.3)
-- [x] Patch `V0.4.0` con `tools/patch_keyboard.py` e verifica con `tools/emulator/`
-- [x] Quattro flash riusciti con `ifu`: `EC0416`, `iso-jis`, `iso-jis-fn-ctrl-swap`, `all-keys`
-- [x] Tasti ISO e JIS, Back, Forward e ThinkVantage confermati con `evtest`
-- [x] Rilascio di Fn prima del tasto e combinazioni con Fn confermati sulla scheda
-- [x] HOTKEY arriva a GPH7 e il contatto 36 è a massa: dedotto dallo scambio funzionante, senza misure
-- [x] Capire perché `storico/diagnostica-20261017/full_dump.bin` differisce da `dumps/bios/`: descriptor e DevExp2 identici, cambiano solo zone di ME (partizioni dati) e BIOS (inizio regione), anche tra 04/11 e 06/11. Coerente con dati a runtime
-- [x] Dump BIOS tolti dalla repo e dalla cronologia, GPS tolto dalle foto: i dump restano solo in locale
-- [x] Curva della ventola trovata nel firmware EC (`0xB841`, `0xB9E9`): 8 punti da 40 a 80 °C
-- [x] Comando di scrittura dell'EC: nessun filtro sugli offset (`0xD90E`), curva scrivibile dall'OS. Dal codice e dall'emulatore, non ancora provato sulla scheda
-- [x] Modi della ventola, modo manuale `0x90`, divisori della rampa `0x4C/0x4D` e `0xCE90` decodificati, isteresi senza effetto (`tools/emulator/fan_check.py`)
-- [x] Prove in sola lettura con `ec_sys` a riposo e sotto carico: la temperatura EC segue `coretemp`, duty 92 % con carico stabile, pendolamento confermato (docs 8.2)
-- [x] Catena della temperatura: PECI GetTemp su eSPI OOB, errori ignorati (`0x9508`), codici PECI letti come 110 °C
-- [x] Correzione della ventola provata in emulatore (`tools/emulator/fan_fix.py`), nessuna immagine generata
-- [x] Oggetti ACPI della ventola: `FAN0-4`, `TZ00` e `TFN1` non arrivano all'EC, `acpitz` è fisso a 27,85 °C
-- [x] Port coreboot confrontato con i dump: layout della flash identico, Boot Guard attivo, mappa della RAM EC coerente
-- [x] Leggere `setpci -s 00:16.0 0x40.l` sulla scheda: `90000255`, manufacturing mode confermato
-- [x] Aggiungere a `ec.asl` gli eventi `_Q06`/`_Q07` (luminosità, `DHCF`): patch in x210ai-coreboot, da provare sulla scheda
-- [x] MFIT sul proprio dump per disattivare Boot Guard: immagine costruita, non ancora scritta. Mai l'immagine di qualcun altro
-- [x] Patch del tachimetro (docs 8.6, `tools/emulator/tach_read.py`): stessi registri di system76/ec, doppia lettura, conteggio grezzo in `0x74-0x77`. Provata nell'emulatore
-- [x] Simulatore dell'hardware della ventola (docs 8.7, `fan_plant.py`, `fan_sim.py`): task reale ogni 100 ms con driver, ventola, tachimetro e temperatura modellati. Tabella di cosa leggere sul connettore per ogni ipotesi
-- [x] Patch per il controllo dall'host (docs 8.8, `tools/emulator/host_ctl.py`): richiesta e timer in `0xC9-0xCA`, curva sopra 85 °C, ritorno alla curva in sospensione o alla scadenza. Provata nell'emulatore e nel simulatore
-- [x] Bozza di SSDT con ventola ACPI 4.0 e zona termica vera (docs 4.7, `firmware/acpi/x210ai-fan.asl`): compila senza avvisi, mai caricata
-- [x] Strumento lato OS `tools/host/ec_fan.py` (docs 4.8): `status` provato sul dump del 17 ottobre, il resto mai eseguito
-
-## Regole di sicurezza (docs 2.1, 2.2, 2.4, 4.6, 5.2)
-
-- Mai scrivere prima di una lettura verificata. Prima scrittura via ISP: un solo settore riscritto con il proprio contenuto (`-R`)
-- Patch: 16B-signature a `0x40` intatta tranne il CRC `0x4A-0x4B` da ricalcolare, tabelle non spostate, non toccare gestore `0xDC` e ciclo di flash
-- `ifu`: controllare la porta `0x66`, usare sempre il parametro `128`, fotografare lo schermo, mai sola USB-C
-- Spazio EC: scrivere solo gli offset di docs 4.5, più `0xC9-0xCA` dopo la patch 8.8. Mai sospendere in modo manuale `0x90`: al rientro la ventola resta ferma
-- I2EC: solo con `ec_fan.py i2ec`, che si ferma se l'ID del Super I/O non è `0x5570` o `0x5571`. Solo letture di memoria EC
-- `EC_SPI1`: non alimentare la scheda dal connettore, non forzare gli strap test mode (FSCK, GPG6, FMISO, FMOSI, FSCE#, GPG2) all'accensione, livelli massimi 3,3 V
-- Connettore tastiera: scambiarlo solo a macchina spenta, senza alimentatore e batteria
+- Never write before a verified read. First write via ISP: a single sector rewritten with its own content (`-R`)
+- Patches: 16B-signature at `0x40` intact except for the CRC at `0x4A-0x4B`, to be recomputed; tables not moved; do not touch the `0xDC` handler or the flash loop
+- `ifu`: check port `0x66`, always pass the `128` parameter, photograph the screen, never USB-C power alone
+- EC space: write only the offsets in docs 4.5, plus `0xC9-0xCA` after patch 8.8. Never suspend in manual mode `0x90`: on resume the fan stays stopped
+- I2EC: only with `ec_fan.py i2ec`, which stops if the Super I/O ID is not `0x5570` or `0x5571`. EC memory reads only
+- `EC_SPI1`: do not power the board from the connector, do not force the test mode straps (FSCK, GPG6, FMISO, FMOSI, FSCE#, GPG2) at power-on, levels at most 3.3 V
+- Keyboard connector: swap it only with the machine off, without charger and battery
+- EC replacement: only with a spare chip already programmed and verified on the bench ([`RECOVERY.md`](RECOVERY.md))

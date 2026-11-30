@@ -5,7 +5,7 @@
 # Usage: fan_sim.py [scenario ...]      without arguments runs all of them
 #
 # The firmware is real code; the hardware is a set of hypotheses. A pass means "the model
-# behaves as described", not "the board does". See docs/8-ventole-firmware.md, section 8.7.
+# behaves as described", not "the board does". See docs/8-fan-firmware.md, section 8.7.
 import random
 import sys
 from dataclasses import replace
