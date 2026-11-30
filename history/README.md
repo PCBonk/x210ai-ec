@@ -4,7 +4,7 @@ Archive of all the data used in the project, collected on 2026-11-05 before prun
 
 | Directory | Contents | Origin |
 |---|---|---|
-| `vendor/` | Extracted EC package and BIOS package, `.docx` tutorial. Zip, `.rar`, `ifu.efi` and `Fpt.efi` stay local: they are proprietary tools ([`usb-tools/`](../usb-tools/README.md)). File names in Chinese are the vendor's originals | `~/Desktop/EC mod marco/`, `~/Downloads/` |
+| `vendor/` | Extracted EC package and BIOS package, `.docx` tutorial. Zip, `.rar`, `ifu.efi` and `Fpt.efi` stay local: they are proprietary tools ([`usb-tools/`](../usb-tools/README.md)). File names in Chinese are the vendor's originals, kept unchanged; English translation in [`vendor/X210AI0724BIOS/TRANSLATION.md`](vendor/X210AI0724BIOS/TRANSLATION.md) | `~/Desktop/EC mod marco/`, `~/Downloads/` |
 | `datasheet/` | `IT5570_A_V0.3.1_U.pdf`, local only: the pages used are in [`refs/datasheet/`](../refs/datasheet/README.md) | personal archive |
 | `report/` | `report-early-analysis.md` (Fn handling in the old `V0.3.2` build) and `report-T48-programming.md` (how to program the EC), the first analyses. Partly superseded by `docs/` | personal archive |
 | `diagnostics-20261017/` | `x210ai-diag.sh` script and results of 17 October: ACPI, DMI, EC RAM, BIOS dump with `flashrom`, `evtest`, devices | `~/Desktop/EC mod marco/` |
@@ -18,7 +18,7 @@ Archive of all the data used in the project, collected on 2026-11-05 before prun
 
 ## Notes on the data
 
-- **Translation (2026-11-30):** the reports, the README, the diagnostics script and its two summaries, and the fan-test scripts and CSV headers/phase names were translated from Italian into English; `SHA256SUMS` was regenerated. Numbers and measured values are unchanged. The session scripts in `session-20261104/script/` were left as they were: they are throwaway work scripts, and some embed fragments of the Italian docs of the time and the old folder layout.
+- **Translation (2026-11-30):** everything written in Italian was translated into English: the reports, this README, the diagnostics script and its two summaries, the fan-test scripts and CSV headers/phase names, and the comments and output strings of the session scripts. Numbers and measured values are unchanged, and `SHA256SUMS` was regenerated. `upd*.py` and `mrg.py` in `session-20261104/script/` edited the Italian docs of the time: their strings are now English, so they no longer match any file. The vendor's Chinese files are unchanged, with a translation in `vendor/X210AI0724BIOS/TRANSLATION.md`.
 - **Boot Guard:** `diagnostics-20261017/summary.txt` reports `MSR 0x13A = 0x30000006f`, with verified boot active: the BIOS region must not be modified. The script says the interpretation is tentative, to be checked on the image. The coreboot port confirms Boot Guard active from the factory and explains how to disable it ([part 7](../docs/7-coreboot.md)).
 - **BIOS dump of 17 October:** `full_dump.bin` is 32 MiB and differs from `dumps/bios/` by 192721 bytes, in five areas between `0x3A9004` and `0x125FC7F`: runtime data in ME and BIOS (see `TODO.md`, Done). `bios_region.bin` is not a full copy: it differs much more and contains about 20 MB of zeros.
 - **Machine data:** in `dmi.txt` serials and UUID are the vendor's generic values. `full_dump.bin` and `bios_region.bin` contain NVRAM, boot entries and the ME region: they stay local only and are not in the repo.

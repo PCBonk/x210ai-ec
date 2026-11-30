@@ -41,7 +41,7 @@ for nm,img,fc in (('originale',ORIG,False),('patch',PATCH,True)):
     for s in range(runs):
         d=fuzz(img,fc,s,400)
         if d: stuck+=1; ex|=d
-    print(f'{nm}: {runs} sequenze da 400 eventi, con tasti bloccati a fine sequenza: {stuck}; codici: {sorted(hex(x) for x in ex)[:14]}')
+    print(f'{nm}: {runs} sequences of 400 events, with keys stuck at the end of the sequence: {stuck}; codes: {sorted(hex(x) for x in ex)[:14]}')
 # mutations of the new code
 def mut(p):
     d=bytearray(PATCH)

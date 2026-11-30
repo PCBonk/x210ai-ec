@@ -23,5 +23,5 @@ print(n,'casi, difformi',len(bad)); print(bad[:6])
 for nm,img in (('orig',ORIG),('iso-jis',PATCH)):
     c=base(img); c.out.clear(); call(c,0xC45E); a=c.iram[0x29]; call(c,0xC465); b=c.iram[0x29]
     c2=base(img); matrix(c2,0,15,0); print(nm,'Fn pin giu 29=%02X su 29=%02X | LCtrl emette'%(a,b),hx(c2.out))
-print('rilascio Fn prima del tasto, Fn+F2:')
+print('Fn released before the key, Fn+F2:')
 c=base(PATCH); call(c,0xC45E); c.out.clear(); matrix(c,0,2,0); m=c.out[:]; call(c,0xC465); c.out.clear(); matrix(c,0,2,1); print(hx(m),'/',hx(c.out))

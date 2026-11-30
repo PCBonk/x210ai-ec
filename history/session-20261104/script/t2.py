@@ -48,14 +48,14 @@ def suite(O,P,label):
     print(f'{label}: {n} casi, {len(fails)} difformi'); return fails
 # locate LShift cell
 M=0x2EB9
-SH=[(s,d) for s,d in cells if ORIG[M+(s<<4)+d]==0x88][0]; print('LShift cella',SH)
+SH=[(s,d) for s,d in cells if ORIG[M+(s<<4)+d]==0x88][0]; print('LShift cell',SH)
 f=suite(ORIG,PATCH,'all-keys contro originale')
 for x in f[:12]: print(x)
-print('\n-- tasti nuovi con modificatori (patch)')
+print('\n-- new keys with modifiers (patch)')
 for nm,cl in [('Back',(6,11)),('Forward',(7,11)),('ThinkVantage',(5,10)),('<>',(5,1)),('ù',(6,7))]:
     c=base(PATCH); fnp(c,1); a=tap(c,*cl); c2=base(PATCH); lc(c2,1); b=tap(c2,*cl); c3=base(PATCH); matrix(c3,*SH,0); e=tap(c3,*cl)
     print(f'{nm:13} Ctrl:{hx(a[0])}/{hx(a[1])}  Fn:{hx(b[0])}/{hx(b[1])}  Shift:{hx(e[0])}/{hx(e[1])}')
-print('\n-- controlli negativi: il test deve fallire')
+print('\n-- negative checks: the test must fail')
 def mut(pairs):
     d=bytearray(PATCH)
     for a,v in pairs:d[a]=v

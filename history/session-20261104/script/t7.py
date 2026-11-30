@@ -23,11 +23,11 @@ for nm,(img,dn,up) in FN.items():
     for cl in cells:
         if cl==(0,15):continue
         ref=seq(img,dn,up,cl,'fn_held'); e=seq(img,dn,up,cl,'fn_up_first')
-        if e!=ref: a+=1; ex.append((cl,'Fn su prima',hx(e[0]),hx(e[1]),'atteso',hx(ref[1])))
+        if e!=ref: a+=1; ex.append((cl,'Fn up first',hx(e[0]),hx(e[1]),'expected',hx(ref[1])))
         ref2=seq(img,dn,up,cl,'none'); e2=seq(img,dn,up,cl,'fn_late')
-        if e2!=ref2: b+=1; ex.append((cl,'Fn tardivo',hx(e2[0]),hx(e2[1]),'atteso',hx(ref2[1])))
-    print(f'{nm}: Fn rilasciato prima del tasto, sbagliati {a}/127; Fn premuto dopo il tasto, sbagliati {b}/127')
+        if e2!=ref2: b+=1; ex.append((cl,'Fn tardivo',hx(e2[0]),hx(e2[1]),'expected',hx(ref2[1])))
+    print(f'{nm}: Fn released before the key, wrong {a}/127; Fn pressed after the key, wrong {b}/127')
     for x in ex[:5]: print('   ',x)
 # Fn-state in the fix must follow the pull-up/debounce path too
-print('Fn+F2 con rilascio di Fn prima (patch):',seq(PATCH,dn_p,up_p,(0,2),'fn_up_first'))
-print('Fn+F2 con rilascio di Fn prima (orig): ',seq(ORIG,dn_o,up_o,(0,2),'fn_up_first'))
+print('Fn+F2 with Fn released first (patch):',seq(PATCH,dn_p,up_p,(0,2),'fn_up_first'))
+print('Fn+F2 with Fn released first (orig): ',seq(ORIG,dn_o,up_o,(0,2),'fn_up_first'))

@@ -7,7 +7,7 @@ import re
 t=[int(x) for x in re.findall(r'\d+',open('../net/atkbd.c').read().split('atkbd_set2_keycode[ATKBD_KEYMAP_SIZE] = {')[1].split('};')[0].split('#')[0])]
 print('Linux per E0 12, E0 59:',t[0x80|0x12],t[0x80|0x59])
 c=base(PATCH); 
-print('cella Pausa, PrtSc e frecce: quali celle generano i codici residui')
+print('Pause, PrtSc and arrow cells: which cells generate the leftover codes')
 src={}
 for cl in cells:
     for st,set_ in (('nudo',None),('shift',(3,14))):
@@ -30,7 +30,7 @@ print('originale',run(ORIG,False)); print('patch    ',run(PATCH,True))
 # Fixed reference + pairs
 g={}; exec(open('t7.py').read().split('bad={}')[0],g)
 FNC=[c for c in g['cells'] if c!=(0,15) and g['seq'](ORIG,g['dn_o'],g['up_o'],c,'fn_held')!=g['seq'](ORIG,g['dn_o'],g['up_o'],c,'none')]
-print('tasti con variante Fn:',len(FNC))
+print('keys with an Fn variant:',len(FNC))
 def strict(img):
     bad=0; w=set()
     def wr(a,v):

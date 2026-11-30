@@ -10,4 +10,4 @@ c=base(PATCH); c.out.clear(); call(c,0xC45E); d=c.out[:]; c.out.clear(); call(c,
 c=base(PATCH); c.out.clear(); matrix(c,0,15,0); d=c.out[:]; a=c.iram[0x29]; c.out.clear(); matrix(c,0,15,1); print('LCtrl fisico:',repr(hx(d)),'29=%02X ->%02X'%(a,c.iram[0x29]))
 g={}; exec(open('t7.py').read().split('bad={}')[0],g)
 b=sum(g['seq'](PATCH,g['dn_p'],g['up_p'],cl,'fn_up_first')!=g['seq'](PATCH,g['dn_p'],g['up_p'],cl,'fn_held') for cl in g['cells'] if cl!=(0,15))
-print('rilascio errato se lasci il nuovo Fn prima del tasto:',b,'/127')
+print('wrong release if the new Fn is released before the key:',b,'/127')

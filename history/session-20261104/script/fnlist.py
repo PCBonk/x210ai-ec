@@ -23,4 +23,4 @@ for s in range(8):
     if (s,d)==(0,15) or not PATCH[M+(s<<4)+d]:continue
     c=base(PATCH); matrix(c,s,d,0); n=c.out[:]
     f=base(PATCH); matrix(f,0,15,0); f.out.clear(); matrix(f,s,d,0); m=f.out[:]
-    if n!=m: print(f'cella KSI{s}/KSO{d}: normale {hx(n):12} [{lin(n)}]  con Fn {hx(m):12} [{lin(m)}]')
+    if n!=m: print(f'cell KSI{s}/KSO{d}: normal {hx(n):12} [{lin(n)}]  with Fn {hx(m):12} [{lin(m)}]')

@@ -20,13 +20,13 @@ def exact(P):
     return fails
 def full(P,l):
     f=suite(ORIG,P,l)+exact(P); return f
-f=full(PATCH,'all-keys'); print('difformi totali',len(f)); print('esatti: 40 casi su 10 tasti')
+f=full(PATCH,'all-keys'); print('total mismatches',len(f)); print('exact: 40 cases on 10 keys')
 def mut(p):
     d=bytearray(PATCH)
     for a,v in p:d[a]=v
     return bytes(d)
-ms=[('Back codice errato',[(0x306E,0x39)]),('<> codice errato',[(0x2F0A,0x1C)]),('Fn non scambiato',[(0xC461,0x8E)]),('Fn rilascio non scambiato',[(0xC468,0x8E)]),('Forward tipo errato',[(0x307F,0x00)]),
-    ('cella esistente rotta',[(0x2EB9+0x31,0x00)]),('ù in cella sbagliata',[(0x2F20,0),(0x2F21,0x5D)]),('LCtrl non spostato',[(0x2EC8,0x8C)]),('ThinkVantage assente',[(0x2F13,0)])]
+ms=[('Back wrong code',[(0x306E,0x39)]),('<> wrong code',[(0x2F0A,0x1C)]),('Fn not swapped',[(0xC461,0x8E)]),('Fn release not swapped',[(0xC468,0x8E)]),('Forward wrong type',[(0x307F,0x00)]),
+    ('existing cell broken',[(0x2EB9+0x31,0x00)]),('ù in the wrong cell',[(0x2F20,0),(0x2F21,0x5D)]),('LCtrl not moved',[(0x2EC8,0x8C)]),('ThinkVantage missing',[(0x2F13,0)])]
 det=0
 for nm,m in ms:
     import io,contextlib
