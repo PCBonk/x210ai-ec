@@ -1,23 +1,23 @@
-# Chiavetta USB
+# USB stick
 
-Qui c'è solo quello che si può ridistribuire: la UEFI Shell (`EFI/BOOT/BOOTX64.efi`, `BOOTIA32.efi`, build EDK2 del 2013) e lo script `fe.nsh`.
+Only what can be redistributed is here: the UEFI Shell (`EFI/BOOT/BOOTX64.efi`, `BOOTIA32.efi`, EDK2 build from 2013) and the `fe.nsh` script.
 
-## Strumenti proprietari, non inclusi
+## Proprietary tools, not included
 
-`ifu.efi` e `Fpt.efi` sono strumenti proprietari di ITE e Intel: non sono nella repo. Si trovano su internet, di solito nei pacchetti di aggiornamento EC e BIOS dei produttori di mini PC e schede. Dopo averli scaricati, controllare l'hash: i comandi della guida sono stati provati solo con queste versioni.
+`ifu.efi` and `Fpt.efi` are proprietary tools from ITE and Intel: they are not in the repo. They can be found online, usually in the EC and BIOS update packages of mini-PC and board makers. After downloading them, check the hash: the commands in the guide have only been tested with these versions.
 
-| File | Cos'è | Dove era | SHA256 |
+| File | What it is | Where it came from | SHA256 |
 |---|---|---|---|
-| `ifu.efi` | ITE Flash Utility 2.3.1a, build DEBUG. Legge e scrive l'e-flash dell'EC | Pacchetto EC `X210AI-EC-updated-on-03-22.zip`, cartella `MTLH-NB06-ec-250322/` | `16c0827384c6b4509799d02d7560b413642e413582591b49fd6f428896b28176` |
-| `Fpt.efi` | Intel Flash Programming Tool. Legge e scrive il chip SPI del BIOS | Pacchetto BIOS `X210AI0724BIOS.rar` | `478b1bd41adbfe68d56391fdc6cd47534ac4c33ccaabd64f50a96f9ea285df69` |
+| `ifu.efi` | ITE Flash Utility 2.3.1a, DEBUG build. Reads and writes the EC e-flash | EC package `X210AI-EC-updated-on-03-22.zip`, directory `MTLH-NB06-ec-250322/` | `16c0827384c6b4509799d02d7560b413642e413582591b49fd6f428896b28176` |
+| `Fpt.efi` | Intel Flash Programming Tool. Reads and writes the BIOS SPI chip | BIOS package `X210AI0724BIOS.rar` | `478b1bd41adbfe68d56391fdc6cd47534ac4c33ccaabd64f50a96f9ea285df69` |
 
-Hash dei pacchetti del produttore: `X210AI-EC-updated-on-03-22.zip` `b850c8941df6eecbea035aefe481eb1c50fe8d5da4ea9b333717fc7a7230bc4e`, `X210AI0724BIOS.rar` `a1090b7986e6e3cb2485333f73fd5f8d62822f64bedfe7cad5733e88ddd94663`.
+Hashes of the vendor packages: `X210AI-EC-updated-on-03-22.zip` `b850c8941df6eecbea035aefe481eb1c50fe8d5da4ea9b333717fc7a7230bc4e`, `X210AI0724BIOS.rar` `a1090b7986e6e3cb2485333f73fd5f8d62822f64bedfe7cad5733e88ddd94663`.
 
-Una volta scaricati, vanno messi in questa cartella, in radice sulla chiavetta FAT32 accanto a `EFI/`. Restano esclusi da git (`.gitignore`).
+Once downloaded, put them in this directory, at the root of the FAT32 stick next to `EFI/`. They stay excluded from git (`.gitignore`).
 
-## Uso
+## Usage
 
-- Lettura dell'EC: `ifu.efi /S 128 /k /j` ([2.2](../docs/2-modifiche-software.md#22-lettura-dellec))
-- Scrittura dell'EC: `ifu.efi <file>.bin 128`, cioè `fe.nsh` ([2.4](../docs/2-modifiche-software.md#24-scrittura-dellec-con-ifu-rischi))
-- Lettura del BIOS: `fpt.efi -d full.bin`
-- Procedura completa di flash da CachyOS e UEFI Shell: [`firmware/README.md`](../firmware/README.md#flash)
+- EC read: `ifu.efi /S 128 /k /j` ([2.2](../docs/2-software-flashing.md#22-reading-the-ec))
+- EC write: `ifu.efi <file>.bin 128`, i.e. `fe.nsh` ([2.4](../docs/2-software-flashing.md#24-writing-the-ec-with-ifu-risks))
+- BIOS read: `fpt.efi -d full.bin`
+- Full flash procedure from CachyOS and the UEFI Shell: [`firmware/README.md`](../firmware/README.md#flash)

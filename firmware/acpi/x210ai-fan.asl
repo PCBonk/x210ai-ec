@@ -1,9 +1,9 @@
 /*
  * X210AI: ACPI 4.0 fan and temperature on top of the EC fan patch.
  *
- * DRAFT, never loaded on the board. See docs/4-ventola-acpi.md, section 4.7.
+ * DRAFT, never loaded on the board. See docs/4-fan-acpi.md, section 4.7.
  *
- * Needs the EC patch of docs/8-ventole-firmware.md 8.8 (tools/emulator/host_ctl.py):
+ * Needs the EC patch of docs/8-fan-firmware.md 8.8 (tools/emulator/host_ctl.py):
  *   0x74-0x75  tachometer count, fan 1, low byte first
  *   0xC9       requested duty, 0-152
  *   0xCA       timer: 0 off, 1-254 tenths of a second, 255 no expiry

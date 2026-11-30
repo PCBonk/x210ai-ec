@@ -3,7 +3,7 @@
 # Usage: run_tests.py [image ...]    default: all the images in firmware/patched
 #
 # Peripherals are plain memory and matrix keys enter after the hardware debounce, so a
-# pass does not cover the boot ROM, the wiring or the host. See docs/2-modifiche-software.md, section 2.1.
+# pass does not cover the boot ROM, the wiring or the host. See docs/2-software-flashing.md, section 2.1.
 import os
 import random
 import sys
@@ -11,7 +11,7 @@ import sys
 from cpu8051 import CPU
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-ORIGINAL = os.path.join(ROOT, 'dumps', 'ec', 'EC-V0.4.0-20250723-lettura1.bin')
+ORIGINAL = os.path.join(ROOT, 'dumps', 'ec', 'EC-V0.4.0-20250723-read1.bin')
 PATCHED = os.path.join(ROOT, 'firmware', 'patched')
 RETURN = 0xDEAD
 MATRIX = 0x2EB9

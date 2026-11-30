@@ -3,7 +3,7 @@
 # Usage: fan_fix.py
 #
 # It writes no file on purpose: this is a design check, not an image to flash.
-# See docs/8-ventole-firmware.md, section 8.5.
+# See docs/8-fan-firmware.md, section 8.5.
 import sys
 
 from cpu8051 import CPU
