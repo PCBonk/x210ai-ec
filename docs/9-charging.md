@@ -107,7 +107,7 @@ With a 100 W adapter the voltage holds and nothing happens. That GPI4 is wired t
 |---|---|---|
 | Dell 65 W (adapter A) | 19.85 V at idle, 19.80 V at 86 W | Never below the threshold, no dropout |
 | Ugreen 65 W (adapter B) | 77 W continuous in earlier tests, but already 19.4 V under normal load and 18.1-18.8 V on the ~4 A peaks | Below the threshold: drops |
-| Ugreen 100 W | Not measured yet | Expected to hold, to check with `k2_log.py events` |
+| Ugreen 100 W | 4 December, 240 s: many ~4 A peaks (up to 4.49 A), Vmin 19.28 V; idle 19.83 V | Holds: **no dropout**, no `ADP=0` line. Workaround confirmed |
 
 **PL2 test (4 December, evening).** Two `events` runs of 240 s with adapter B, battery 36-42 %, no artificial load (PL1 28 W, PL4 65 W untouched):
 
@@ -141,7 +141,7 @@ The bytes were checked in the `all-keys` image and are identical in the original
 
 **Plan agreed on 2026-12-04:**
 
-1. Use the Ugreen 100 W for now and check it with `k2_log.py events --duration 240`: no `ADP=0` lines means the problem is worked around.
+1. ~~Use the Ugreen 100 W for now and check it with `k2_log.py events --duration 240`~~. **Done, 4 December: no `ADP=0` line in 240 s** ([9.4](#94-measurements-with-the-witrn-k2)). The 100 W adapter is the workaround. The ~60 s peaks appear with it too, as bursts up to 4.49 A with Vmin 19.28 V: the peak is adapter-independent, only the voltage sag changes.
 2. ~~Test PL2 at 30 W with the Ugreen 65 W.~~ **Done, 4 December: the dropouts stay (9.4).** The peak is not from the CPU power limit, which is what the input current patch addresses.
 3. Prepare the image with InputCurrent `0x0C80` (3200 mA, about 62 W: under the Ugreen 65 W's 77 W) and test it in the emulator. `0x0C80` rather than `0x0C00`, because the Ugreen holds 77 W continuously.
 4. Flash only after the recovery test, then repeat the K2 measurements with all three adapters.
