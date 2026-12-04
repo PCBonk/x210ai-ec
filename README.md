@@ -27,7 +27,7 @@ The chip is an **ITE IT5571 rev. 2**: **8051** core, 128 KiB embedded eFlash, le
 ## Next steps
 
 1. **Disaster recovery test:** the blank **IT5571E-128** (LQFP-128) has been ordered and is awaited; an RP2040 and an RP2350 board are on hand for ISP. Program the chip with a dedicated programmer, off the board, with the board's own dump. It must be done before writing any more changes to the EC ([`RECOVERY.md`](RECOVERY.md), [TODO](TODO.md#disaster-recovery-test-on-a-spare-chip-in-order)).
-2. Charging on 65 W adapters ([part 9](docs/9-charging.md)): test with PL2 lowered, look for the cause of the 60 s peak, then an image with InputCurrent at `0x0C00`, to flash after the recovery test.
+2. Charging on 65 W adapters ([part 9](docs/9-charging.md)): test with PL2 lowered, look for the cause of the 60 s peak, then an image with InputCurrent at `0x0C80`, to flash after the recovery test. Meanwhile use the Ugreen 100 W adapter.
 3. Record the hash of the `all-keys` dump ([confirmation](firmware/README.md#confirmation)).
 4. Read the EC space with `ec_sys`, at idle and under load: it writes nothing and closes the 100 °C case ([4.4](docs/4-fan-acpi.md#44-read-only-test)).
 5. Try writing one point of the curve ([4.5](docs/4-fan-acpi.md#45-write-test)).

@@ -101,6 +101,14 @@ With a 100 W adapter the voltage holds and nothing happens. That GPI4 is wired t
 
 **Temperature.** At idle with KiCad the CPU sits between 80 °C and 103 °C. With `yes` on all 22 threads it reaches 98 °C in about 10 s, so the loaded test was stopped.
 
+**Adapters compared.** It is the voltage drop on a fast current step that matters, not the continuous power rating. The charger only looks at the voltage.
+
+| Adapter | Measured behaviour | Result |
+|---|---|---|
+| Dell 65 W (adapter A) | 19.85 V at idle, 19.80 V at 86 W | Never below the threshold, no dropout |
+| Ugreen 65 W (adapter B) | 77 W continuous in earlier tests, but already 19.4 V under normal load and 18.1-18.8 V on the ~4 A peaks | Below the threshold: drops |
+| Ugreen 100 W | Not measured yet | Expected to hold, to check with `k2_log.py events` |
+
 ## 9.5 Open questions
 
 - **Cause of the 60 s peak.** Candidates: the full round of charger writes, if `0xD1E7` runs every 8 ms (9.1); battery behaviour; the converter restarting on each write. To check: the real tick period, for example with a counter read through `ec_sys`, and which write coincides with the peak. In one case the battery power reported by the EC rose from 22 to 44 W during the peak, above both caps of 9.2.
@@ -112,8 +120,8 @@ With a 100 W adapter the voltage holds and nothing happens. That GPI4 is wired t
 
 | Fix | Bytes | Effect | Cost |
 |---|---|---|---|
-| **InputCurrent at `0x0C00` (3072 mA)** | `0xBD4A`: `74 13` → `74 0C`; `0xBD4E`: `74 80` → `74 00`; CRC | The charger never draws more than about 60 W: it reduces charging, and the battery helps through boost when needed. The peak no longer pulls the voltage down | The limit also applies to a 100 W adapter: under heavy load the battery drains instead of charging |
-| InputCurrent at `0x0C80` (3200 mA) | As above, `74 0C` and `74 80` | About 62 W | At the edge of a 65 W adapter's 3.25 A, little margin |
+| InputCurrent at `0x0C00` (3072 mA) | `0xBD4A`: `74 13` → `74 0C`; `0xBD4E`: `74 80` → `74 00`; CRC | The charger never draws more than about 60 W: it reduces charging, and the battery helps through boost when needed. The peak no longer pulls the voltage down | The limit also applies to a 100 W adapter: under heavy load the battery drains instead of charging |
+| **InputCurrent at `0x0C80` (3200 mA), chosen** | As above, `74 0C` and `74 80` | About 62 W, well under the 77 W the Ugreen 65 W holds continuously | Same as above; little margin for an adapter that only delivers its rated 3.25 A |
 | ACOK deglitch at 150 ms | ChargeOption3 `0x9A44` → `0x8A44`: `0xBD55` and `0xBEC3`, `74 9A` → `74 8A` | If a dropout still happens, it lasts about 150 ms instead of 1.3 s | None known. The datasheet uses 1.3 s to keep the ACFET off during overcurrent |
 | Limit from the PD contract | To design | 65 W → about 3 A, 100 W → about 5 A | Needs the PD code decoded. No known way to identify a barrel adapter |
 | Remove the peak | To design | Removes the cause | It has to be found first (9.5) |
@@ -121,6 +129,14 @@ With a 100 W adapter the voltage holds and nothing happens. That GPI4 is wired t
 The bytes were checked in the `all-keys` image and are identical in the original dump. Linux cannot write the charger directly (it is on the EC's SMBus), so a flash is needed. **Before flashing**, finish the recovery test on a spare chip ([TODO](../TODO.md#disaster-recovery-test-on-a-spare-chip-in-order)).
 
 **Test without a patch:** lowering PL2 reduces the base load and so the total peak (`echo 30000000 | sudo tee /sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw`, undone at reboot). Not run yet. Current values: PL1 28 W, PL2 64 W, PL4 65 W.
+
+**Plan agreed on 2026-12-04:**
+
+1. Use the Ugreen 100 W for now and check it with `k2_log.py events --duration 240`: no `ADP=0` lines means the problem is worked around.
+2. Test PL2 at 30 W with the Ugreen 65 W. If the dropouts go away, a lower input current is enough, which is what the patch does.
+3. Prepare the image with InputCurrent `0x0C80` (3200 mA, about 62 W: under the Ugreen 65 W's 77 W) and test it in the emulator. `0x0C80` rather than `0x0C00`, because the Ugreen holds 77 W continuously.
+4. Flash only after the recovery test, then repeat the K2 measurements with all three adapters.
+5. Later: a limit that follows the USB-C PD contract, so that a 100 W adapter is not capped.
 
 ## 9.7 Measurement tool
 
