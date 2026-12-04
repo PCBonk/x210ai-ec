@@ -144,7 +144,9 @@ At 147 s the dropout had no peak caught by the meter, and the one at 128 s follo
 - Cells `0x04F8`/`0x04FA`: 0 in the fingerprints of 4 December, never a `MOV DPTR` constant in the image, not written by the host. Stubs at `0x5760-0x57DF`, after the fan patches' `0x5660-0x575B` (docs 8.5), asserted empty.
 - The round counter cannot be used as the detector: it stays frozen at 0 during **any** absence, real unplug included (measured, 9.9 s on battery).
 
-Verified in the emulator: fresh boot writes `0x1380`; a real unplug (5 s) does not cap; a dropout (1 s) caps to `0x0C80`, everything else unchanged; a second dropout keeps the cap; a corrupted cell heals; without the adapter InputCurrent is still 0 and charging inhibited. The image with the CRC is still to be generated, and the flash waits for the recovery test.
+Verified in the emulator: fresh boot writes `0x1380`; a real unplug (5 s) does not cap; a dropout (1 s) caps to `0x0C80`, everything else unchanged; a second dropout keeps the cap; a corrupted cell heals; without the adapter InputCurrent is still 0 and charging inhibited.
+
+**Image built (2026-12-04):** `tools/host/patch_input_limit.py` turns `EC-V0.4.0-all-keys.bin` (sha256 checked) into `EC-V0.4.0-all-keys-adaptive.bin` (sha256 `8082848fb66f55ea4f620b80e177f9b42de2478c0ea2f08ddc22c5949910cabe`): 87 code bytes plus the recomputed CRC (the original `0x791C` convention verified). The generated image is byte-identical to the emulator's `apply()` output except for the CRC, which the emulator does not update. The public byte delta is `firmware/edits/EC-V0.4.0-all-keys-adaptive.txt` (89 lines, CRC last; round-trip checked against the image), and `patch_input_limit.py --check` verifies a patched image without touching it. The flash waits for the recovery test.
 | Remove the peak | To design | Removes the cause | It has to be found first (9.5) |
 
 **Verified in the emulator (2026-12-04, `tools/emulator/charge_check.py`):** with the board state of 9.8 (battery requesting `0x0FD2`/`0x3264`, charging at +1904 mA, 50 %), the routine `0xBD38` writes `0x1380` before the byte change and `0x0C80` after it, with ChargeOption3 (`0x9A44`), ChargeCurrent (`0x0800`) and ChargeVoltage (`0x3264`) identical; without the adapter it still writes InputCurrent 0 and ChargeOption0 `0xE109` (charge inhibited). Two details came out of the test: the "battery data valid" flag is **bit 1 of XRAM `0x0340`** (checked at `0xBD89`), and `0xCE90` returns 1 — the `0x0800` cap — when **`0x00B0` is 1 and `0x00C2/0x00C3` are 0** (the wording in 9.2 maps this to "system on"; the routine is the negation of the `0xCE71` check).
@@ -157,9 +159,9 @@ The bytes were checked in the `all-keys` image and are identical in the original
 
 1. ~~Use the Ugreen 100 W for now and check it with `k2_log.py events --duration 240`~~. **Done, 4 December: no `ADP=0` line in 240 s** ([9.4](#94-measurements-with-the-witrn-k2)). The 100 W adapter is the workaround. The ~60 s peaks appear with it too, as bursts up to 4.49 A with Vmin 19.28 V: the peak is adapter-independent, only the voltage sag changes.
 2. ~~Test PL2 at 30 W with the Ugreen 65 W.~~ **Done, 4 December: the dropouts stay (9.4).** The peak is not from the CPU power limit, which is what the input current patch addresses.
-3. Prepare the image with InputCurrent `0x0C80` (3200 mA, about 62 W: under the Ugreen 65 W's 77 W) and test it in the emulator. `0x0C80` rather than `0x0C00`, because the Ugreen holds 77 W continuously.
+3. ~~Prepare the image with InputCurrent `0x0C80` (3200 mA, about 62 W: under the Ugreen 65 W's 77 W) and test it in the emulator.~~ **Superseded by the adaptive limit** (the table above), which keeps `0x1380` on a strong adapter. Built and emulator-tested on 4 December.
 4. Flash only after the recovery test, then repeat the K2 measurements with all three adapters.
-5. Later: a limit that follows the USB-C PD contract, so that a 100 W adapter is not capped.
+5. ~~Later: a limit that follows the USB-C PD contract, so that a 100 W adapter is not capped.~~ **Replaced by the adaptive limit**: no PD decoding needed, and barrel adapters are protected too.
 
 ## 9.7 Measurement tools
 
