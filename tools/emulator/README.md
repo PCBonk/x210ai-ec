@@ -13,6 +13,7 @@ Runs the EC firmware's **real machine code** in Python, instruction by instructi
 | `asm8051.py` | Minimal assembler with labels, used by the patches |
 | `fan_plant.py` | Model of the fan hardware: PWM, driver, fan, tachometer line and counter, temperature |
 | `charge_check.py` | Charger value routine 0xBD38 before and after the InputCurrent patch of docs 9.6, in memory only |
+| `adaptive_check.py` | Adaptive input current (docs 9.6): cap InputCurrent after an ACOK dropout, applied in memory only |
 | `host_ctl.py` | Host control patch with timer and 85 °C threshold, also tested in the simulator ([8.8](../../docs/8-fan-firmware.md#88-host-control-patch)) |
 | `fan_sim.py` | Real fan task every 100 ms inside `fan_plant.py`, with the scenarios of [8.7](../../docs/8-fan-firmware.md#87-fan-hardware-simulator) |
 
