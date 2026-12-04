@@ -29,6 +29,16 @@ The pages cited are in [`datasheet/`](datasheet/README.md) as images. The full P
 - Table 5-5 FSPI, Table 5-6 SSPI, Table 4-1 LQFP-128 pins, §7.21.5 SSPI base `0x2600h`, §7.5.3.28 GPCRn (`GPMD`: 00 alternate, 01 output, 10 input)
 - LQFP 128 Outline Dimensions: body 14×14 mm, pitch 0.40 mm, footprint 16×16 mm
 
+## TI bq24780S (charger)
+
+Datasheet SLUSC27C, rev. C, March 2017 ([ti.com](https://www.ti.com/product/BQ24780S)). Not in the repo. Sections used in [part 9](../docs/9-charging.md):
+
+- 7.3.1.2 ACDET and ACOK: ACOK high with ACDET above 2.4 V; 6.6 Timing Requirements: ACOK falling deglitch 3 µs
+- 7.3.2 system power selection: ACOK low opens ACFET and RBFET
+- 7.3.3 charge enable conditions; 7.3.8 charger timeout (watchdog 5, 88, 175 s)
+- 7.3.9.1 ACOC; 7.4.2 hybrid power boost (above 107 % of InputCurrent)
+- Table 5 ChargeOption0 (`0x12`), Table 6 ChargeOption1 (`0x3B`), Table 8 ChargeOption3 (`0x37`), Table 14 InputCurrent (`0x3F`, 128 mA per bit with 10 mΩ)
+
 ## Board images (`refs/img/`)
 
 - `ec-keyboard-connector.png`: EC and the 40-contact BTB keyboard connector (reduced photo, 2000×1506)
