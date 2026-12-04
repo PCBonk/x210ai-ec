@@ -109,9 +109,18 @@ With a 100 W adapter the voltage holds and nothing happens. That GPI4 is wired t
 | Ugreen 65 W (adapter B) | 77 W continuous in earlier tests, but already 19.4 V under normal load and 18.1-18.8 V on the ~4 A peaks | Below the threshold: drops |
 | Ugreen 100 W | Not measured yet | Expected to hold, to check with `k2_log.py events` |
 
+**PL2 test (4 December, evening).** Two `events` runs of 240 s with adapter B, battery 36-42 %, no artificial load (PL1 28 W, PL4 65 W untouched):
+
+| PL2 | Dropouts in 240 s | Peaks seen | Vmin |
+|---|---|---|---|
+| 64 W (default) | 3: t ≈ 48, 107, 227 s | 3.87 A and 3.81 A before the one at 107 s | 19.15-19.23 V |
+| 30 W | 4: t ≈ 27, 88, 128, 147 s | 3.41 A, 3.88 A, 1.89 A | 18.40-18.83 V |
+
+At 147 s the dropout had no peak caught by the meter, and the one at 128 s followed a peak of only 1.89 A. Lowering PL2 reduces the base load but not the dropouts: **the ~60 s peak does not come from the CPU power limit**, so only the charger side (input current limit, ACOK deglitch) can fix it.
+
 ## 9.5 Open questions
 
-- **Cause of the 60 s peak.** Candidates: the full round of charger writes, if `0xD1E7` runs every 8 ms (9.1); battery behaviour; the converter restarting on each write. To check: the real tick period, for example with a counter read through `ec_sys`, and which write coincides with the peak. In one case the battery power reported by the EC rose from 22 to 44 W during the peak, above both caps of 9.2.
+- **Cause of the 60 s peak.** Candidates: the full round of charger writes, if `0xD1E7` runs every 8 ms (9.1); battery behaviour; the converter restarting on each write. Not the CPU power limit: at PL2 30 W the peaks and the dropouts stay ([9.4](#94-measurements-with-the-witrn-k2)). To check: the real tick period, for example with a counter read through `ec_sys`, and which write coincides with the peak. In one case the battery power reported by the EC rose from 22 to 44 W during the peak, above both caps of 9.2.
 - **Input sense resistor.** The 4992 mA figure assumes 10 mΩ. With 20 mΩ the limit would be half, but the measurements (over 4 A at the input) say it is not.
 - **GPI4 = ACOK.** To check with the multimeter, along with the ACDET threshold from the divider resistors.
 - **USB-C PD.** The PD code in bank 0 (`0x3400-0x4300`, Analogix controller) is not decoded. Whether the EC knows the contract power is unknown.
@@ -128,12 +137,12 @@ With a 100 W adapter the voltage holds and nothing happens. That GPI4 is wired t
 
 The bytes were checked in the `all-keys` image and are identical in the original dump. Linux cannot write the charger directly (it is on the EC's SMBus), so a flash is needed. **Before flashing**, finish the recovery test on a spare chip ([TODO](../TODO.md#disaster-recovery-test-on-a-spare-chip-in-order)).
 
-**Test without a patch:** lowering PL2 reduces the base load and so the total peak (`echo 30000000 | sudo tee /sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw`, undone at reboot). Not run yet. Current values: PL1 28 W, PL2 64 W, PL4 65 W.
+**Test without a patch:** lowering PL2 reduces the base load and so the total peak (`echo 30000000 | sudo tee /sys/class/powercap/intel-rapl:0/constraint_1_power_limit_uw`, undone at reboot). **Run on 4 December: the dropouts do not go away** ([9.4](#94-measurements-with-the-witrn-k2)); PL2 is not a workaround. Default values: PL1 28 W, PL2 64 W, PL4 65 W.
 
 **Plan agreed on 2026-12-04:**
 
 1. Use the Ugreen 100 W for now and check it with `k2_log.py events --duration 240`: no `ADP=0` lines means the problem is worked around.
-2. Test PL2 at 30 W with the Ugreen 65 W. If the dropouts go away, a lower input current is enough, which is what the patch does.
+2. ~~Test PL2 at 30 W with the Ugreen 65 W.~~ **Done, 4 December: the dropouts stay (9.4).** The peak is not from the CPU power limit, which is what the input current patch addresses.
 3. Prepare the image with InputCurrent `0x0C80` (3200 mA, about 62 W: under the Ugreen 65 W's 77 W) and test it in the emulator. `0x0C80` rather than `0x0C00`, because the Ugreen holds 77 W continuously.
 4. Flash only after the recovery test, then repeat the K2 measurements with all three adapters.
 5. Later: a limit that follows the USB-C PD contract, so that a 100 W adapter is not capped.

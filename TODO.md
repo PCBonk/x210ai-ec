@@ -40,7 +40,7 @@ Goal: be able to program an IT5571 with the board's own firmware off the board, 
 Analysis and measurements in [docs 9](docs/9-charging.md). With a weak 65 W adapter (Ugreen), the charger drops the adapter for about 1 s every 60 s, during an input current peak. A 100 W adapter is fine.
 
 - [ ] Check the Ugreen 100 W with `k2_log.py events --duration 240` (no `ADP=0` lines expected); meanwhile use it as the main adapter
-- [ ] Test without a patch: PL2 at 30 W (`constraint_1_power_limit_uw`), then `k2_log.py events --duration 240` with the Ugreen. Note whether the dropouts go away
+- [x] Test without a patch: PL2 at 30 W (`constraint_1_power_limit_uw`), then `k2_log.py events --duration 240` with the Ugreen. **Done (2026-12-04): the dropouts stay** — 3 in 240 s at PL2 64 W, 4 at PL2 30 W (docs 9.4). The peak is not from the CPU power limit; the EC input current patch remains the fix
 - [ ] Find the cause of the 60 s peak (docs 9.5): real tick period of `0xD1E7`, which charger write coincides with the peak
 - [ ] With the multimeter: GPI4 (EC, port I bit 4) wired to the bq24780S ACOK; divider resistors on ACDET for the threshold; charger chip marking
 - [ ] Generate `EC-V0.4.0-all-keys` with InputCurrent `0x0C80` (3200 mA; `0xBD4A`, `0xBD4E`; the Ugreen 65 W holds 77 W continuous, so `0x0C00` is not needed), optionally ChargeOption3 `0x8A44` (`0xBD55`, `0xBEC3`), CRC recomputed. Check in the emulator that `0xBD38` writes the new values
