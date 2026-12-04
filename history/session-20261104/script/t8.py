@@ -58,7 +58,7 @@ def rel(img):
         if g['seq'](img,g['dn_p'],g['up_p'],cl,'fn_late')!=g['seq'](img,g['dn_p'],g['up_p'],cl,'none'):bad+=1
     return bad
 print('riferimento',rel(PATCH))
-for nm,m in [('salto disattivato',[(0x8CFA,0x90),(0x8CFB,0x08),(0x8CFC,0x0E)]),('salva sempre 0',[(0x5628,0x80)]),('maschera sbagliata',[(0x5646,0x02)]),('bitmap altrove',[(0x561A,0xD0)]),('rilascio senza stato',[(0x5621,0x00),(0x5622,0x00)])]:
+for nm,m in [('jump disabled',[(0x8CFA,0x90),(0x8CFB,0x08),(0x8CFC,0x0E)]),('always saves 0',[(0x5628,0x80)]),('wrong mask',[(0x5646,0x02)]),('bitmap elsewhere',[(0x561A,0xD0)]),('release without state',[(0x5621,0x00),(0x5622,0x00)])]:
     print(f'{nm:24}',rel(mut(m)),'errori')
 print('\n### JIS fino ai codici Linux')
 t=[int(x) for x in re.findall(r'\d+',open('../net/atkbd.c').read().split('atkbd_set2_keycode[ATKBD_KEYMAP_SIZE] = {')[1].split('};')[0].split('#')[0])]

@@ -78,7 +78,7 @@ Use this when your hash is `9b8334bd…` and you want to build the images yourse
 1. Get the repo and put your dump in it (any path works):
 
    ```fish
-   git clone https://github.com/marcocancarini/x210ai-ec
+   git clone https://github.com/PCBonk/x210ai-ec
    cd x210ai-ec
    mkdir -p ~/ec-out
    python3 tools/patch_keyboard.py ~/read1.bin ~/ec-out

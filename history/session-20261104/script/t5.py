@@ -45,6 +45,6 @@ for name,img,dn,up in (('orig con Fn fisico',ORIG,lambda c:call(c,0xC45E),lambda
         c0=base(img); nm=[]; matrix(c0,*cl,0); nm=c0.out[:]
         if m!=nm: diff.append((cl,hx(m),hx(nm)))
         if not sym(m,b): bad.append((cl,hx(m),hx(b)))
-    print(f'{name}: {len(diff)} combinazioni Fn attive, rilascio incoerente: {len(bad)}')
+    print(f'{name}: {len(diff)} active Fn combinations, inconsistent release: {len(bad)}')
     for x in bad[:12]: print('  ',x)
     print('   es.',diff[:6])

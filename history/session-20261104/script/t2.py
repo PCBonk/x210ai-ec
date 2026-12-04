@@ -60,5 +60,5 @@ def mut(pairs):
     d=bytearray(PATCH)
     for a,v in pairs:d[a]=v
     return bytes(d)
-for nm,m in [('Back col codice sbagliato',[(0x306E,0x39)]),('tasto a su cella errata',[(0x2F0A,0x1C)]),('Fn non scambiato',[(0xC461,0x8E)]),('Forward tipo sbagliato',[(0x307F,0x00)]),('cella esistente rotta',[(0x2EB9+0x31,0x00)])]:
+for nm,m in [('Back with wrong code',[(0x306E,0x39)]),('key a in the wrong cell',[(0x2F0A,0x1C)]),('Fn not swapped',[(0xC461,0x8E)]),('Forward wrong type',[(0x307F,0x00)]),('existing cell broken',[(0x2EB9+0x31,0x00)])]:
     r=suite(ORIG,mut(m),nm); print('   rilevato' if r else '   NON RILEVATO')

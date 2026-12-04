@@ -65,7 +65,7 @@ def mut(p):
     d=bytearray(PATCH)
     for a,v in p:d[a]=v
     return bytes(d)
-n=0;M=[('salto disattivato',[(0x8CFA,0x90),(0x8CFB,0x08),(0x8CFC,0x0E)]),('salva sempre 0',[(0x5628,0x80)]),('maschera sbagliata',[(0x5646,0x02)]),('bitmap altrove',[(0x561A,0xD0)]),('rilascio senza stato',[(0x5621,0x00),(0x5622,0x00)]),('indice errato',[(0x5616,0x00)])]
+n=0;M=[('jump disabled',[(0x8CFA,0x90),(0x8CFB,0x08),(0x8CFC,0x0E)]),('always saves 0',[(0x5628,0x80)]),('wrong mask',[(0x5646,0x02)]),('bitmap elsewhere',[(0x561A,0xD0)]),('release without state',[(0x5621,0x00),(0x5622,0x00)]),('wrong index',[(0x5616,0x00)])]
 for nm,m in M:
     r=strict(mut(m)); ok=bool(r[0] or r[1]); n+=ok; print(f'{nm:24}',r,'rilevato' if ok else 'NON RILEVATO')
 print(f'{n}/{len(M)} mutazioni rilevate')

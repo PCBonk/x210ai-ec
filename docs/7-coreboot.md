@@ -1,6 +1,6 @@
 # Part 7: Coreboot
 
-There is a coreboot port for the X210AI: [WheeledCord/coreboot-x210ai](https://github.com/WheeledCord/coreboot-x210ai), branch `x210ai`, by Fionn Cassidy. It is a coreboot fork with the board in `src/mainboard/51nb/x210ai/`. **Nothing has been written to or booted on our board yet.** Patches, configuration, tools and guide are in the [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot) repo, which is the up-to-date reference: this part keeps the comparison with the board.
+There is a coreboot port for the X210AI: [WheeledCord/coreboot-x210ai](https://github.com/WheeledCord/coreboot-x210ai), branch `x210ai`, by Fionn Cassidy. It is a coreboot fork with the board in `src/mainboard/51nb/x210ai/`. **Nothing has been written to or booted on our board yet.** Patches, configuration, tools and guide are in the [x210ai-coreboot](https://github.com/PCBonk/x210ai-coreboot) repo, which is the up-to-date reference: this part keeps the comparison with the board.
 
 | Item | Status on 2026-11-06 |
 |---|---|

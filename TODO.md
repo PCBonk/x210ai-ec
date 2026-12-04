@@ -44,9 +44,9 @@ Analysis and measurements in [docs 9](docs/9-charging.md). With a weak 65 W adap
 - [ ] Find the cause of the 60 s peak (docs 9.5, 9.8, 9.8.1). **Exonerated:** the charger write round (15.0 s, the dropout happens between rounds, no register changes), the CPU (package RAPL flat), PROCHOT, PL2. **Found (2026-12-04):** the EC measures the adapter input current on an ADC channel the firmware never reads (`0x0380/0x0381`, 16-bit, 30 ms, ~75 counts/A, docs 9.8.1) — it sees the 250 ms episodes but not the 10-20 ms spikes. Events only while charging, period follows the state of charge; a "crazy phase" with the ACOK bouncing every 1-1.5 s was caught at 48-49 %. **Next, hardware:** DC clamp or oscilloscope on the battery pack (charge current and pack voltage during one episode) to settle whether the battery briefly charges at 2x or discharges; candidates are the bq24780S charge loop or the Simplo gauge acting on its FETs (periodic OCV measurement)
 - [ ] With the multimeter: GPI4 (EC, port I bit 4) wired to the bq24780S ACOK; divider resistors on ACDET for the threshold; charger chip marking
 - [x] Check in the emulator that `0xBD38` writes the new values — **done (2026-12-04): `tools/emulator/charge_check.py`, all ok** (InputCurrent `0x1380` → `0x0C80`, everything else unchanged; also found: battery-valid flag = bit 1 of `0x0340`, `0xCE90` truth table, docs 9.6)
-- [ ] Generate the image `EC-V0.4.0-all-keys` with the **adaptive input limit** (docs 9.6: 4 hooks + stubs at `0x5760`, cells `0x04F8`/`0x04FA`; `tools/emulator/adaptive_check.py` all ok, 2026-12-05), CRC at `0x4A-0x4B` recomputed. The one-byte fixed `0x0C80` variant (`0xBD4B`) stays as fallback, already tested (`charge_check.py`)
+- [x] Generate the image `EC-V0.4.0-all-keys` with the **adaptive input limit** — **done (2026-12-04): `EC-V0.4.0-all-keys-adaptive.bin`**, built by `tools/host/patch_input_limit.py` from the all-keys image, CRC recomputed, byte-identical to the emulator's `apply()`; public byte list in `firmware/edits/EC-V0.4.0-all-keys-adaptive.txt`. Design and tests: docs 9.6, `tools/emulator/adaptive_check.py` all ok. The one-byte fixed `0x0C80` variant (`0xBD4B`) stays as fallback, already tested (`charge_check.py`)
 - [ ] Flash **only after** the disaster recovery test. After flashing, repeat the K2 measurements with the Dell 65 W, Ugreen 65 W and Ugreen 100 W. With the adaptive patch expect: one dropout with the Ugreen 65 W, then no more; nothing at all with the 100 W
-- [ ] Later: input limit from the USB-C PD contract (decode the PD code in bank 0)
+- [x] ~~Later: input limit from the USB-C PD contract (decode the PD code in bank 0).~~ **Replaced by the adaptive limit** (docs 9.6): no PD decoding needed, and barrel adapters are protected too
 
 ## Hardware session: fan, in order
 
@@ -142,7 +142,7 @@ Full list of measurements in docs 6.1. The fan is in the hardware session, step 
 
 ### Part 7: coreboot
 
-Reference: [x210ai-coreboot](https://github.com/marcocancarini/x210ai-coreboot), `docs/STATO.md`.
+Reference: [x210ai-coreboot](https://github.com/PCBonk/x210ai-coreboot), `docs/STATO.md`.
 
 - [ ] Follow [CL 94886](https://review.coreboot.org/c/coreboot/+/94886): on 2026-11-06 it is `NEW`, with no Code-Review
 
