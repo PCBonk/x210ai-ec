@@ -35,7 +35,7 @@ The shadow addresses:
 | InputCurrent | `0x3F` | `0x05C2` | `0x05D2` |
 | ManufacturerID, DeviceID | `0xFE`, `0xFF` | - | `0x05C8`, `0x05CA` |
 
-**Write period.** After each transaction the counter at `0x0346` restarts from 5. After the full round of 16 transactions it restarts from `0x1D4C` (7500) (`0xBF33`). The counter goes down by one each time `0xD1E7` runs with no transaction in progress. `0xD1E7` runs on alternate phases of the task called from `0x0F83` (`0xB57C`). With the 1 ms tick assumed in [3.1](3-fan-curve.md#31-the-path-through-the-firmware), a round would take about 15 s. If `0xD1E7` ran every 8 ms, it would take 60 s, like the peak measured in 9.4. Not verified.
+**Write period, measured on 4 December** ([9.8](#98-hunting-the-60-s-peak-4-december-evening)): the counter at `0x0346` (16-bit, big-endian) goes down by one every **2.000 ms** exactly, so the 7500-count round lasts **15.0 s**, not 60 s. Each round starts with the 5 writes (ChargeOption3, InputCurrent, ChargeVoltage, ChargeCurrent, ChargeOption0) about 8 ms apart, followed by 11 reads; after the adapter comes back the start-up table runs instead (11 reads, then the 5 writes). Between transactions the counter restarts from 5.
 
 ## 9.2 Values written to the charger
 
@@ -120,7 +120,7 @@ At 147 s the dropout had no peak caught by the meter, and the one at 128 s follo
 
 ## 9.5 Open questions
 
-- **Cause of the 60 s peak.** Candidates: the full round of charger writes, if `0xD1E7` runs every 8 ms (9.1); battery behaviour; the converter restarting on each write. Not the CPU power limit: at PL2 30 W the peaks and the dropouts stay ([9.4](#94-measurements-with-the-witrn-k2)). To check: the real tick period, for example with a counter read through `ec_sys`, and which write coincides with the peak. In one case the battery power reported by the EC rose from 22 to 44 W during the peak, above both caps of 9.2.
+- **Cause of the 60 s peak.** The charger write round (every 15 s, [9.1](#91-hardware-and-firmware-involved)), the CPU power limit ([9.4](#94-measurements-with-the-witrn-k2)) and PROCHOT are excluded; the EC is a spectator ([9.8](#98-hunting-the-60-s-peak-4-december-evening)). What remains is the charge path or the battery itself: the events only happen while charging, their period follows the state of charge, and the energy balance says the battery briefly charges at about twice the current although no charger register changes. To check: which rail moves during an episode (EC ADC, `0xD3DA`), the real charge current with a clamp or a sense resistor, and whether the Simplo gauge acts on its FETs.
 - **Input sense resistor.** The 4992 mA figure assumes 10 mΩ. With 20 mΩ the limit would be half, but the measurements (over 4 A at the input) say it is not.
 - **GPI4 = ACOK.** To check with the multimeter, along with the ACDET threshold from the divider resistors.
 - **USB-C PD.** The PD code in bank 0 (`0x3400-0x4300`, Analogix controller) is not decoded. Whether the EC knows the contract power is unknown.
@@ -147,7 +147,7 @@ The bytes were checked in the `all-keys` image and are identical in the original
 4. Flash only after the recovery test, then repeat the K2 measurements with all three adapters.
 5. Later: a limit that follows the USB-C PD contract, so that a 100 W adapter is not capped.
 
-## 9.7 Measurement tool
+## 9.7 Measurement tools
 
 `tools/host/k2_log.py` reads the WITRN K2 (USB `0716:5060`, HID) together with ADP1, BAT0 and the CPU temperature.
 
@@ -161,3 +161,42 @@ python3 tools/host/k2_log.py log --duration 120 --step 0:30 --step 4:30   # log 
 ```
 
 The load is made of `yes` processes. It stops by itself above the temperature given with `--max-temp` (97 °C by default).
+
+`tools/host/ec_poll.py` reads EC memory (XRAM) through I2EC and logs every change, optionally with `k2_log.py events` in parallel on the same clock. Reads only, root for `/dev/port`, chip ID checked.
+
+- **D2 side on this board: ports `0x4E/0x4F`**, found on 4 December: at `0x2E/0x2F` the chip ID reads `0xFFFF`. The D2ADR index value (`0x2E`) is unchanged. `ec_fan.py i2ec` now probes both and works on the board.
+- **Battery data in XRAM:** Voltage `0x0506`, Current signed `0x0508` (big-endian), ChargingCurrent request `0x0516`, ChargingVoltage request `0x0518`. The EC polls the battery every ~5.14 s (SBS 08, 09, 0A, 0D, 0F, 10, 16, 14), so these values are up to 5 s old.
+- **Usage:**
+
+```fish
+sudo python3 tools/host/ec_poll.py --duration 200                       # docs 9 address set, with K2
+sudo python3 tools/host/ec_poll.py --addr 0x0390 0x0391 --no-k2         # any EC addresses
+```
+
+## 9.8 Hunting the 60 s peak (4 December, evening)
+
+Battery 57-89 %, Ugreen 65 W, K2 inline, no artificial load. I2EC polling of EC XRAM at 200-1500 Hz, the K2 waveform at 100 Hz, package RAPL at ~5 kHz. **Nothing was written to the EC** (`/dev/port` reads only, chip ID checked).
+
+**The EC is a spectator.** With the round measured at 15.0 s ([9.1](#91-hardware-and-firmware-involved)):
+
+- The dropout does **not** coincide with a round: it happens between rounds, with no fixed phase to them.
+- No value ever changes: InputCurrent `0x1380`, ChargeCurrent `0x0800`, ChargeVoltage `0x3264` (read-back `0x3260`), ChargeOption0 `0xE108`, ChargeOption3 `0x9A44`, IDCHG read-back `0x1800`, ProchotStatus always `0x0000`. The flashes of `0x0FD2`/`0x0F00` in the ChargeCurrent shadow during a round's read phase are the intermediate states of the `0xBD38` recalculation, not writes.
+- The round counter counts smoothly up to the instant of the ACOK drop; then the SMBus task freezes for ~0.85 s, and the start-up table follows after the 1.3 s deglitch.
+- The battery's requests never change (`0x0FD2`, `0x3264`); at the drops its current still reads +1.89 A (charging), with the 5.14 s poll caveat.
+
+**The CPU is quiet too:** package RAPL stays at ~18 W (max 26 W in 100 ms bins) across all events, there is no dGPU, and PSYS reads a constant 0.4 W (not wired on this board).
+
+**Two shapes at the input, from the 100 Hz waveform:**
+
+| Shape | Duration | Input current | Voltage |
+|---|---|---|---|
+| Episode | ~250 ms | 2.0 → 2.6-3.4 A, growing oscillation of a few Hz | 19.5 → 19.26-19.36 V, then ACOK trips |
+| Spike | 10-30 ms | up to 3.9-4.0 A | down to 19.13 V |
+
+**Energy balance of an episode** (~+20-40 W at the input for 250 ms): it matches the battery briefly charging at about twice the current — the 44-45 W Pbat readings in 9.4 — but no charger register moves, and the EC's battery reading stays at +1.89 A. Unresolved.
+
+**The period is not fixed.** At 57-64 % the drops came every 60.12-60.13 s; at 85 % the gaps became 34.4 and 25.7 s, then the events clustered (10.2, 1.5, 8.0, 3.7 s apart) and at ~86 % they stopped. They only happen while charging. This points at the charge path or at the battery itself, not at the EC's writes and not at the CPU.
+
+**Candidates left:** the bq24780S charge loop disturbed by something state-of-charge dependent; a periodic action of the Simplo gauge on its FETs (current and requests unchanged); an input instability between adapter and input stage, triggered periodically.
+
+**Next:** with the battery below 96 % and charging again, watch the EC ADC results (`0x0380-0x0395`, sampled by `0xD3DA`; `0x0381` and `0x0390` change at a few Hz) together with the K2 waveform during an episode, to see which rail moves; then a clamp or sense-resistor measurement of the real charge current.

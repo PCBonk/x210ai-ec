@@ -162,11 +162,11 @@ Linux should see a sixth fan, with `cur_state` from 0 to 100 in its `cooling_dev
 |---|---|---|
 | `status` | Mode, temperatures, target, duty, curve, tachometer, host request. With `--ec-file` decodes a saved dump | No |
 | `log --out file.csv` | The same values plus `coretemp`, one row per second: this is the measurement of 4.4 and 3.5 | No |
-| `i2ec` | Reads the tachometer registers `0x181E-0x1821`, `TSWCTLR`, `ZINTSCR` and `GPCRD6` through I2EC. **First it checks that the chip ID is `0x5570` or `0x5571`**, and stops otherwise | Only the Super I/O index registers on `0x2E/0x2F` |
+| `i2ec` | Reads the tachometer registers `0x181E-0x1821`, `TSWCTLR`, `ZINTSCR` and `GPCRD6` through I2EC. **First it checks that the chip ID is `0x5570` or `0x5571`** (probing `0x4E/0x4F` first, then `0x2E/0x2F`: on this board the D2 side answers at `0x4E`, see [docs 9.8](9-charging.md#98-hunting-the-60-s-peak-4-december-evening)), and stops otherwise | Only the Super I/O index registers |
 | `request 40 --timer 10`, `--forever` | Writes request and timer. Only has an effect with patch 8.8 | `0xC9`, `0xCA` |
 | `auto` | Clears the timer | `0xCA` |
 
-`status` and `log` need `modprobe ec_sys`, writes need `ec_sys write_support=1`. `status` has been tested on the 17 October dump. `i2ec`, `request` and `auto` have never been run.
+`status` and `log` need `modprobe ec_sys`, writes need `ec_sys write_support=1`. `status` has been tested on the 17 October dump. `i2ec` was run for the first time on 4 December 2026 (see [docs 9.8](9-charging.md#98-hunting-the-60-s-peak-4-december-evening)): the ID reads `0x5571` at `0x4E` and the tachometer registers return small counts without the patch, as expected. `request` and `auto` have never been run.
 
 **`i2ec` is the tachometer test without a patch.**
 - A count that follows the duty proves that the tachometer reaches EC 47.

@@ -7,8 +7,9 @@
 #   ec_fan.py request PERCENT [--timer S | --forever]     needs the EC patch (docs 8.8)
 #   ec_fan.py auto                                         gives the fan back to the curve
 #
-# status, log and i2ec only read. i2ec writes the Super I/O index and address registers on
-# ports 0x2E/0x2F to read EC memory, after checking the chip ID: see docs 4.8.
+# status, log and i2ec only read. i2ec writes the Super I/O index and address registers
+# (ports 0x4E/0x4F on this board, 0x2E/0x2F as a fallback) to read EC memory,
+# after checking the chip ID: see docs 4.8.
 # request and auto write two EC bytes and need: modprobe ec_sys write_support=1
 import argparse
 import csv
@@ -22,7 +23,6 @@ CTR = 152                       # 100 % duty
 FS = 9_200_000 / 128            # tachometer sample rate, datasheet IT5570 7.12.3.2
 PULSES = 2
 HOST_DUTY, HOST_TIMER = 0xC9, 0xCA
-SIO = 0x2E                      # D2ADR index; 0x2F is D2DAT
 TACH = 0x181E
 
 
@@ -92,8 +92,11 @@ def log(args):
 
 
 class SuperIo:
-    def __init__(self):
+    # The D2 side sits at 0x4E/0x4F on this board; 0x2E/0x2F answers 0xFFFF
+    # (first tried on 2026-12-04; the D2ADR index value 0x2E stays the same)
+    def __init__(self, base=0x4E):
         self.port = os.open('/dev/port', os.O_RDWR)
+        self.sio = base
 
     def outb(self, port, value):
         os.pwrite(self.port, bytes([value]), port)
@@ -102,20 +105,20 @@ class SuperIo:
         return os.pread(self.port, 1, port)[0]
 
     def read(self, index):
-        self.outb(SIO, index)
-        return self.inb(SIO + 1)
+        self.outb(self.sio, index)
+        return self.inb(self.sio + 1)
 
     def d2_write(self, register, value):
-        self.outb(SIO, 0x2E)            # D2ADR
-        self.outb(SIO + 1, register)
-        self.outb(SIO, 0x2F)            # D2DAT
-        self.outb(SIO + 1, value)
+        self.outb(self.sio, 0x2E)      # D2ADR index
+        self.outb(self.sio + 1, register)
+        self.outb(self.sio, 0x2F)      # D2DAT index
+        self.outb(self.sio + 1, value)
 
     def d2_read(self, register):
-        self.outb(SIO, 0x2E)
-        self.outb(SIO + 1, register)
-        self.outb(SIO, 0x2F)
-        return self.inb(SIO + 1)
+        self.outb(self.sio, 0x2E)
+        self.outb(self.sio + 1, register)
+        self.outb(self.sio, 0x2F)
+        return self.inb(self.sio + 1)
 
     def ec_read(self, address):
         # I2EC, datasheet IT5570 6.3.2.9 and Figure 7-41: address high, address low, data
@@ -125,11 +128,16 @@ class SuperIo:
 
 
 def i2ec(args):
-    sio = SuperIo()
-    chip = sio.read(0x20) << 8 | sio.read(0x21)
-    print(f'Super I/O chip ID at 0x{SIO:02X}: 0x{chip:04X}')
-    if chip not in (0x5570, 0x5571):
-        sys.exit('not an IT5570/IT5571: stopping without further access')
+    sio, chip = None, None
+    for base in (0x4E, 0x2E):
+        s = SuperIo(base)
+        c = s.read(0x20) << 8 | s.read(0x21)
+        print(f'Super I/O chip ID at 0x{base:02X}: 0x{c:04X}')
+        if c in (0x5570, 0x5571):
+            sio, chip = s, c
+            break
+    if sio is None:
+        sys.exit('no IT5570/IT5571 at 0x4E or 0x2E: stopping without further access')
     print('GPCRD6 0x162E (TACH0A must be 0x00): 0x%02X' % sio.ec_read(0x162E))
     print('# time  F1 count  rpm  F2 count  rpm  TSWCTLR  ZINTSCR   (datasheet: I2EC read not guaranteed)')
     start = time.monotonic()
