@@ -130,10 +130,12 @@ At 147 s the dropout had no peak caught by the meter, and the one at 128 s follo
 | Fix | Bytes | Effect | Cost |
 |---|---|---|---|
 | InputCurrent at `0x0C00` (3072 mA) | `0xBD4A`: `74 13` → `74 0C`; `0xBD4E`: `74 80` → `74 00`; CRC | The charger never draws more than about 60 W: it reduces charging, and the battery helps through boost when needed. The peak no longer pulls the voltage down | The limit also applies to a 100 W adapter: under heavy load the battery drains instead of charging |
-| **InputCurrent at `0x0C80` (3200 mA), chosen** | As above, `74 0C` and `74 80` | About 62 W, well under the 77 W the Ugreen 65 W holds continuously | Same as above; little margin for an adapter that only delivers its rated 3.25 A |
+| **InputCurrent at `0x0C80` (3200 mA), chosen** | One byte: `0xBD4B` `13 → 0C` (the low byte stays `80`); CRC | The charger never draws more than about 62 W: it reduces charging, and the battery helps through boost when needed. The peak no longer pulls the voltage down | The limit also applies to a 100 W adapter: under heavy load the battery drains instead of charging |
 | ACOK deglitch at 150 ms | ChargeOption3 `0x9A44` → `0x8A44`: `0xBD55` and `0xBEC3`, `74 9A` → `74 8A` | If a dropout still happens, it lasts about 150 ms instead of 1.3 s | None known. The datasheet uses 1.3 s to keep the ACFET off during overcurrent |
 | Limit from the PD contract | To design | 65 W → about 3 A, 100 W → about 5 A | Needs the PD code decoded. No known way to identify a barrel adapter |
 | Remove the peak | To design | Removes the cause | It has to be found first (9.5) |
+
+**Verified in the emulator (2026-12-04, `tools/emulator/charge_check.py`):** with the board state of 9.8 (battery requesting `0x0FD2`/`0x3264`, charging at +1904 mA, 50 %), the routine `0xBD38` writes `0x1380` before the byte change and `0x0C80` after it, with ChargeOption3 (`0x9A44`), ChargeCurrent (`0x0800`) and ChargeVoltage (`0x3264`) identical; without the adapter it still writes InputCurrent 0 and ChargeOption0 `0xE109` (charge inhibited). Two details came out of the test: the "battery data valid" flag is **bit 1 of XRAM `0x0340`** (checked at `0xBD89`), and `0xCE90` returns 1 — the `0x0800` cap — when **`0x00B0` is 1 and `0x00C2/0x00C3` are 0** (the wording in 9.2 maps this to "system on"; the routine is the negation of the `0xCE71` check).
 
 The bytes were checked in the `all-keys` image and are identical in the original dump. Linux cannot write the charger directly (it is on the EC's SMBus), so a flash is needed. **Before flashing**, finish the recovery test on a spare chip ([TODO](../TODO.md#disaster-recovery-test-on-a-spare-chip-in-order)).
 
