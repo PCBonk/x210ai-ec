@@ -9,7 +9,7 @@
 #   patch_input_limit.py --check <image> [<image> ...]
 #
 # Designed and tested in the emulator: tools/emulator/adaptive_check.py.
-# The stubs live in the free area 0x5760-0x57DF, after the fan patches'
+# The stubs occupy 0x5760-0x57DC, after the fan patches'
 # 0x5660-0x575B (docs 8.5); the state cells are XRAM 0x04F8 (absence
 # seconds) and 0x04FA (input current high byte, self-healing).
 import hashlib

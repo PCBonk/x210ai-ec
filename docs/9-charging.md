@@ -4,7 +4,7 @@ Why charging stops and restarts with a 65 W adapter but not with a 100 W one. It
 
 **Where the data comes from:** the `V0.4.0` code (the installed `all-keys` image is identical in this area), the DSDT of 17 October, the TI bq24780S datasheet (SLUSC27C, rev. C, March 2017), the upower history and measurements taken on 4 December 2026 with a WITRN K2 USB-C meter. **Nothing was written to the EC.**
 
-**In short:** the EC tells the charger it may draw up to 4992 mA, about 100 W, whatever adapter is connected. About every 60 s the input current rises by about 1.3 A for an instant. A weak 65 W adapter cannot hold that peak. Its voltage falls below the "adapter present" threshold, and the charger disconnects it for about 1 s and switches to the battery. The EC sees AC disappear, stops charging, then restarts it. The fix is an input limit that suits the adapter, as a two-byte EC patch ([9.6](#96-possible-fixes)). The cause of the 60 s peak has not been found yet ([9.5](#95-open-questions)).
+**In short:** the EC tells the charger it may draw up to 4992 mA, about 100 W, whatever adapter is connected. About every 60 s the input current rises by about 1.3 A for an instant. A weak 65 W adapter cannot hold that peak. Its voltage falls below the "adapter present" threshold, and the charger disconnects it for about 1 s and switches to the battery. The EC sees AC disappear, stops charging, then restarts it. The fix is the **adaptive input limit** of [9.6](#96-possible-fixes): keep `0x1380` until an ACOK dropout proves the adapter weak, then cap at `0x0C80` until the next reboot. Built and tested in the emulator, not flashed. The cause of the 60 s peak has not been found yet ([9.5](#95-open-questions)).
 
 ## 9.1 Hardware and firmware involved
 
@@ -68,7 +68,7 @@ The upower history for the night of 4 December (01:38-02:44, charging at about 2
 
 ## 9.4 Measurements with the WITRN K2
 
-The K2 sat inline on USB-C, with its data port connected to the board. The battery was between 58 % and 76 %, with KiCad open (one core at 100 %) and no other load. Tool: `tools/host/k2_log.py` ([9.7](#97-measurement-tool)).
+The K2 sat inline on USB-C, with its data port connected to the board. The battery was between 58 % and 76 %, with KiCad open (one core at 100 %) and no other load. Tool: `tools/host/k2_log.py` ([9.7](#97-measurement-tools)).
 
 **Adapter A, 65 W.**
 
@@ -133,15 +133,15 @@ At 147 s the dropout had no peak caught by the meter, and the one at 128 s follo
 | **InputCurrent at `0x0C80` (3200 mA), chosen** | One byte: `0xBD4B` `13 → 0C` (the low byte stays `80`); CRC | The charger never draws more than about 62 W: it reduces charging, and the battery helps through boost when needed. The peak no longer pulls the voltage down | The limit also applies to a 100 W adapter: under heavy load the battery drains instead of charging |
 | ACOK deglitch at 150 ms | ChargeOption3 `0x9A44` → `0x8A44`: `0xBD55` and `0xBEC3`, `74 9A` → `74 8A` | If a dropout still happens, it lasts about 150 ms instead of 1.3 s | None known. The datasheet uses 1.3 s to keep the ACFET off during overcurrent |
 | Limit from the PD contract | To design | 65 W → about 3 A, 100 W → about 5 A | Needs the PD code decoded. No known way to identify a barrel adapter |
-| **Adaptive: let the adapter prove itself, chosen next** | 4 hooks + 62 bytes of code at `0x5760` (below); CRC | InputCurrent stays at `0x1380` until an ACOK dropout happens (absence ~1-1.5 s): then it is capped at `0x0C80` until the next reboot. A 100 W adapter never trips ACOK and keeps full power; any adapter, barrel included, is protected | One dropout per session with a weak adapter; a user unplug+replug faster than 3 s would also trigger the cap (harmless, until reboot) |
+| **Adaptive: let the adapter prove itself, chosen and built** | 4 hooks (16 B) + stubs at `0x5760-0x57DC` (71 B): 87 bytes + CRC | InputCurrent stays at `0x1380` until an ACOK dropout happens (absence ~1-1.5 s): then it is capped at `0x0C80` until the next reboot. A 100 W adapter never trips ACOK and keeps full power; any adapter, barrel included, is protected | One dropout per session with a weak adapter; a user unplug+replug faster than 3 s would also trigger the cap (harmless, until reboot) |
 
-**Adaptive limit, designed and tested (2026-12-05, `tools/emulator/adaptive_check.py`).** The EC cannot know the adapter: the XRAM diff 65 W↔100 W shows no contract data (only battery state), and bank 0's `0x3400-0x4300` is a data table, not code. But the adapter can prove itself: a dropout is an adapter absence of ~1-1.5 s, a real unplug lasts longer. So:
+**Adaptive limit, designed and tested (2026-12-04, `tools/emulator/adaptive_check.py`).** The EC cannot know the adapter: the XRAM diff 65 W↔100 W shows no contract data (only battery state), and bank 0's `0x3400-0x4300` is a data table, not code. But the adapter can prove itself: a dropout is an adapter absence of ~1-1.5 s, a real unplug lasts longer. So:
 
 - `0xC413` (AC unplug, first 3 bytes) → `LJMP 0x5760`: arm T = 3 s (`XRAM 0x04F8`).
 - `0x0F7C` (`LCALL 0x0FC4`, the 1 Hz call) → `LCALL 0x5770`: count T down every second; then the original call runs.
 - `0xC409` (AC plug, first 3 bytes) → `LJMP 0x5790`: if T is still nonzero, the absence was a dropout → write `0x0C` into the cap cell (`XRAM 0x04FA`).
 - `0xBD4A` (the two InputCurrent immediates, 7 bytes) → `LCALL 0x57C0` + 4 NOP: the high byte comes from the cap cell (low byte stays `0x80`). The cell is self-healing: only `0x13` and `0x0C` are accepted, anything else (including 0 at boot) becomes `0x13`.
-- Cells `0x04F8`/`0x04FA`: 0 in the fingerprints of 4 December, never a `MOV DPTR` constant in the image, not written by the host. Stubs at `0x5760-0x57DF`, after the fan patches' `0x5660-0x575B` (docs 8.5), asserted empty.
+- Cells `0x04F8`/`0x04FA`: 0 in the fingerprints of 4 December, never a `MOV DPTR` constant in the image, not written by the host. Stubs at `0x5760-0x57DC`, after the fan patches' `0x5660-0x575B` (docs 8.5), asserted empty.
 - The round counter cannot be used as the detector: it stays frozen at 0 during **any** absence, real unplug included (measured, 9.9 s on battery).
 
 Verified in the emulator: fresh boot writes `0x1380`; a real unplug (5 s) does not cap; a dropout (1 s) caps to `0x0C80`, everything else unchanged; a second dropout keeps the cap; a corrupted cell heals; without the adapter InputCurrent is still 0 and charging inhibited.
