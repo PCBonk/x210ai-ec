@@ -150,6 +150,106 @@ At 147 s the dropout had no peak caught by the meter, and the one at 128 s follo
 Verified in the emulator: fresh boot writes `0x1380`; a real unplug (5 s) never changes anything, even in the middle of a window; the first dropout only arms W; the second steps to `0x1180`, further ones walk to `0x0F80`, `0x0D80` and the `0x0C80` floor, then stay; after the window expires a new dropout is a "first" one again; a corrupted cell heals above and below the range; without the adapter InputCurrent is still 0 and charging inhibited.
 
 **Image built (2026-12-05):** `tools/host/patch_input_limit.py` turns `EC-V0.4.0-all-keys.bin` (sha256 checked) into `EC-V0.4.0-all-keys-adaptive.bin` (sha256 `0f68134e719ba1154aedab45f2b5a510cf554432f4bc69e4dd4e323b3c9d3615`): 134 code bytes plus the recomputed CRC `FCC1` (the original `0x791C` convention verified). The generated image is byte-identical to the emulator's `apply()` output except for the CRC, which the emulator does not update. The public byte delta is `firmware/edits/EC-V0.4.0-all-keys-adaptive.txt` (136 lines, CRC last; round-trip checked against the image), and `patch_input_limit.py --check` verifies a patched image without touching it. The flash waits for the recovery test.
+
+### 9.6.1 The patch code, stub by stub
+
+The patch is four 3-7 byte hooks plus four stubs in the free area `0x5760-0x57E4` (118 bytes). The assembly source is the item list in `tools/emulator/adaptive_check.py`, assembled by `tools/emulator/asm8051.py`; `tools/host/patch_input_limit.py` embeds the same bytes. The state is three XRAM cells, all zero in the 4 December fingerprints and never written by the firmware:
+
+| Cell | Meaning |
+|---|---|
+| `0x04F8` | T: seconds of adapter absence still to count down (armed to 3 on unplug) |
+| `0x04F9` | W: seconds of the dropout window still to count down (armed to 90 on every dropout) |
+| `0x04FA` | CAP: the high byte of InputCurrent, self-healing (`0x0C`-`0x13` accepted, anything else becomes `0x13`) |
+
+**ARM, at `0x5760`** — the hook at `0xC413` (AC unplug handler) jumps here instead of executing its first instruction:
+
+```asm
+MOV DPTR,#0x04F8
+MOV A,#3
+MOVX @DPTR,A      ; T = 3: a real unplug lasts longer than this
+MOV DPTR,#0x04AE  ; the instruction the hook replaced
+LJMP 0xC416       ; back into the unplug handler
+```
+
+**TICK, at `0x5770`** — the hook at `0x0F7C` calls here once per second instead of the 1 Hz job list:
+
+```asm
+MOV DPTR,#0x04F8  ; T -= 1, only if nonzero
+MOVX A,@DPTR
+JZ t0
+DEC A
+MOVX @DPTR,A
+t0: MOV DPTR,#0x04F9  ; W -= 1, only if nonzero
+MOVX A,@DPTR
+JZ w0
+DEC A
+MOVX @DPTR,A
+w0: LCALL 0x0FC4  ; the original 1 Hz job list, untouched
+RET
+```
+
+**PLUG, at `0x5784`** — the hook at `0xC409` (AC plug handler) jumps here. This is the whole decision:
+
+```asm
+MOV DPTR,#0x04F8
+MOVX A,@DPTR
+JZ real           ; T == 0: the absence was longer than 3 s = real unplug
+MOV DPTR,#0x04F9
+MOVX A,@DPTR       ; A = W
+JZ armW            ; W == 0: first dropout, arm the window only
+; second dropout inside the window: step the limit down 512 mA, floor 0x0C
+MOV DPTR,#0x04FA
+MOVX A,@DPTR        ; A = CAP
+DEC A              ; A = CAP - 1
+CJNE A,#0x0C,ne0C  ; also sets C = (A < 0x0C)
+SJMP store         ; CAP - 1 == 0x0C: one step reaches the floor
+ne0C: JC clamp     ; CAP - 1 < 0x0C: below the floor
+DEC A              ; A = CAP - 2
+store: MOV DPTR,#0x04FA
+MOVX @DPTR,A
+SJMP armW
+clamp: MOV A,#0x0C
+MOV DPTR,#0x04FA
+MOVX @DPTR,A
+armW: MOV DPTR,#0x04F9  ; every dropout re-arms the window
+MOV A,#90
+MOVX @DPTR,A
+real: MOV DPTR,#0x04AE  ; the instruction the hook replaced
+LJMP 0xC40C       ; back into the plug handler
+```
+
+**IIN, at `0x57C0`** — the hook at `0xBD4A` calls here from the charger write routine. The original seven bytes were `MOV A,#0x13; MOVX @DPTR,A; INC DPTR; MOV A,#0x80; MOVX @DPTR,A`: the two immediates of InputCurrent. The stub takes the high byte from CAP and range-checks it:
+
+```asm
+MOV DPTR,#0x04FA
+MOVX A,@DPTR        ; A = CAP
+CJNE A,#0x0C,+3     ; A != 0x0C, C = (A < 0x0C)
+SJMP hi             ; A == 0x0C: valid, low-bound passed
+JC heal            ; A < 0x0C: corrupted
+hi: CJNE A,#0x14,+3  ; A != 0x14, C = (A < 0x14)
+SJMP heal           ; A == 0x14: invalid
+JC write            ; A < 0x14: valid
+JNC heal            ; A > 0x14: invalid (C is 0 here)
+write: MOV DPTR,#0x05C2  ; the XRAM staging of the InputCurrent write
+MOVX @DPTR,A        ; high byte from CAP
+INC DPTR
+MOV A,#0x80
+MOVX @DPTR,A        ; low byte stays 0x80 (0x1380 and 0x0C80 differ in one byte)
+RET
+heal: MOV A,#0x13    ; anything else, including 0 at boot, becomes 0x13
+MOV DPTR,#0x04FA
+MOVX @DPTR,A
+SJMP write
+```
+
+The staging at `0x05C2/0x05C3` is the same one the original routine writes before the SMBus transfer ([9.2](#92-values-written-to-the-charger)). To rebuild and verify:
+
+```fish
+python3 tools/host/patch_input_limit.py firmware/patched/EC-V0.4.0-all-keys.bin my-adaptive.bin
+python3 tools/host/patch_input_limit.py --check my-adaptive.bin
+cd tools/emulator; and python3 adaptive_check.py   # 33 checks on the same design
+```
+
 | Remove the peak | To design | Removes the cause | It has to be found first (9.5) |
 
 **Verified in the emulator (2026-12-04, `tools/emulator/charge_check.py`):** with the board state of 9.8 (battery requesting `0x0FD2`/`0x3264`, charging at +1904 mA, 50 %), the routine `0xBD38` writes `0x1380` before the byte change and `0x0C80` after it, with ChargeOption3 (`0x9A44`), ChargeCurrent (`0x0800`) and ChargeVoltage (`0x3264`) identical; without the adapter it still writes InputCurrent 0 and ChargeOption0 `0xE109` (charge inhibited). Two details came out of the test: the "battery data valid" flag is **bit 1 of XRAM `0x0340`** (checked at `0xBD89`), and `0xCE90` returns 1 — the `0x0800` cap — when **`0x00B0` is 1 and `0x00C2/0x00C3` are 0** (the wording in 9.2 maps this to "system on"; the routine is the negation of the `0xCE71` check).
