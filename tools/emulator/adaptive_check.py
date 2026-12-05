@@ -1,22 +1,29 @@
 #!/usr/bin/env python3
-# Adaptive input current, applied in memory to all-keys and tested in the 8051
-# emulator. Usage: adaptive_check.py [image]   default: all-keys. Writes no file.
+# Adaptive input current, graduated, applied in memory to all-keys and tested
+# in the 8051 emulator. Usage: adaptive_check.py [image]   default: all-keys.
+# Writes no file.
 #
 # Idea (docs 9.6, route C): keep InputCurrent at 0x1380 (4992 mA) until the
 # adapter PROVES itself weak: an ACOK dropout is an absence of the adapter of
-# only ~1-1.5 s, a real unplug lasts longer. If AC comes back within 3 s, the
-# EC caps InputCurrent at 0x0C80 (3200 mA) until the next reboot; a 100 W
-# adapter never trips ACOK and keeps full power.
+# only ~1-1.5 s, a real unplug lasts longer. Adapters that hold (Dell 65 W,
+# Sungdeal 65 W, Ugreen 100 W) never trip ACOK and keep full power.
 #
-# State: CAPCELL 0x04FA = input current high byte (0x13 or 0x0C, self-healing),
-# TCELL 0x04F8 = seconds of adapter absence. Both are free cells: 0 in the
-# 4 December fingerprints, never a MOV DPTR constant in the image, not written
-# by the host (docs 8.8).
+# Graduated: the FIRST dropout only arms a 90 s window. A second dropout while
+# the window is still open steps the high byte of InputCurrent down by 2
+# (512 mA): 0x1380 -> 0x1180 -> 0x0F80 -> 0x0D80 -> 0x0C80, and 0x0C80 (3200 mA)
+# is the floor. Every dropout re-arms the window. The window must be wider
+# than the ~60.1 s dropout period of the Ugreen, or it would never fire twice.
+#
+# State: CAPCELL 0x04FA = input current high byte (self-healing: only
+# 0x0C-0x13 accepted, anything else becomes 0x13), TCELL 0x04F8 = seconds of
+# adapter absence, WCELL 0x04F9 = seconds of the dropout window. All free
+# cells: 0 in the 4 December fingerprints, never a MOV DPTR constant in the
+# image, not written by the host (docs 8.8).
 #
 # Hooks (bytes changed in the all-keys image):
-#   0xC413  90 04 AE          -> 02 LJMP ARM      (AC unplug handler)
-#   0x0F7C  12 0F C4          -> 12 LCALL TICK    (the 1 Hz call site)
-#   0xC409  90 04 AE          -> 02 LJMP PLUG     (AC plug handler)
+#   0xC413  90 04 AE             -> 02 LJMP ARM      (AC unplug handler)
+#   0x0F7C  12 0F C4             -> 12 LCALL TICK    (the 1 Hz call site)
+#   0xC409  90 04 AE             -> 02 LJMP PLUG     (AC plug handler)
 #   0xBD4A  74 13 F0 A3 74 80 F0 -> 12 LCALL IIN + 4x 00
 # Stubs at 0x5760, after the fan patches' area (0x5660-0x575B, docs 8.5).
 # See docs/9-charging.md section 9.6 and 9.8/9.8.1.
@@ -33,9 +40,10 @@ RETURN = 0xDEAD
 CALC = 0xBD38
 PLUG_HANDLER, UNPLUG_HANDLER, HZ_CALL = 0xC409, 0xC413, 0x0F7C
 IIN_SITE, BFC9, C001, FC4 = 0xBD4A, 0xBFC9, 0xC001, 0x0FC4
-CAPCELL, TCELL = 0x04FA, 0x04F8
-ARM, TICK, PLUG, IIN = 0x5760, 0x5770, 0x5790, 0x57C0
-IIN_DEFAULT, IIN_CAPPED = 0x13, 0x0C
+TCELL, WCELL, CAPCELL = 0x04F8, 0x04F9, 0x04FA
+ARM, TICK, PLUG, IIN = 0x5760, 0x5770, 0x5784, 0x57C0
+IIN_DEFAULT, IIN_FLOOR = 0x13, 0x0C
+T_SECONDS, W_SECONDS = 3, 90
 failures = 0
 
 
@@ -48,7 +56,7 @@ def check(label, got, expected):
 
 def arm_stub():
     code, _ = assemble([
-        DPTR(TCELL), [0x74, 3], [0xF0],        # T = 3 s of absence
+        DPTR(TCELL), [0x74, T_SECONDS], [0xF0],  # T = 3 s of absence
         DPTR(0x04AE),                            # the replaced instruction
         LJMP(UNPLUG_HANDLER + 3),
     ], ARM)
@@ -58,9 +66,13 @@ def arm_stub():
 def tick_stub():
     code, _ = assemble([
         DPTR(TCELL), [0xE0],
-        (0x60, 'skip'),                          # JZ: T == 0, nothing to count
+        (0x60, 't0'),                            # JZ: T == 0, nothing to count
         [0x14], [0xF0],                          # DEC A, write back: T -= 1
-        'skip:',
+        't0:',
+        DPTR(WCELL), [0xE0],
+        (0x60, 'w0'),                            # JZ: W == 0, nothing to count
+        [0x14], [0xF0],                          # DEC A, write back: W -= 1
+        'w0:',
         LCALL(FC4),                              # the original 1 Hz call
         [0x22],                                  # RET
     ], TICK)
@@ -70,10 +82,23 @@ def tick_stub():
 def plug_stub():
     code, _ = assemble([
         DPTR(TCELL), [0xE0],
-        (0x60, 'no_cap'),                        # JZ: long absence = real unplug
-        DPTR(CAPCELL),
-        [0x74, IIN_CAPPED], [0xF0],              # dropout: cap the input current
-        'no_cap:',
+        (0x60, 'real'),                          # JZ: long absence = real unplug
+        DPTR(WCELL), [0xE0],                     # A = W
+        (0x60, 'armW'),                          # JZ: first dropout, no step
+        DPTR(CAPCELL), [0xE0],                   # A = CAP
+        [0x14],                                  # A = CAP - 1
+        (0xB4, IIN_FLOOR, 'ne0C'),               # A != 0x0C: C = (A < 0x0C)
+        (0x80, 'store'),                         # A == 0x0C: one step reaches the floor
+        'ne0C:',
+        (0x40, 'clamp'),                         # A < 0x0C: clamp
+        [0x14],                                  # A = CAP - 2 (512 mA per step)
+        'store:', DPTR(CAPCELL), [0xF0],
+        (0x80, 'armW'),
+        'clamp:', [0x74, IIN_FLOOR],
+        DPTR(CAPCELL), [0xF0],
+        'armW:',                                 # every dropout re-arms the window
+        DPTR(WCELL), [0x74, W_SECONDS], [0xF0],
+        'real:',
         DPTR(0x04AE),                            # the replaced instruction
         LJMP(PLUG_HANDLER + 3),
     ], PLUG)
@@ -83,18 +108,24 @@ def plug_stub():
 def iin_stub():
     code, _ = assemble([
         DPTR(CAPCELL), [0xE0],
-        (0xB4, IIN_DEFAULT, 'check2'),           # CJNE A,#0x13
-        (0x80, 'have'),
-        'check2:',
-        (0xB4, IIN_CAPPED, 'bad'),               # CJNE A,#0x0C
-        'have:',
-        DPTR(SH_IIN), [0xF0],                   # high byte
-        [0xA3], [0x74, 0x80], [0xF0],            # low byte 0x80 (0x1380 and 0x0C80)
-        [0x22],                                 # RET
-        'bad:',
-        [0x74, IIN_DEFAULT],                    # anything else: self-heal to 0x13
-        DPTR(CAPCELL), [0xF0],
-        (0x80, 'have'),
+        (0xB4, IIN_FLOOR, 'lo_ne'),              # A != 0x0C: C = (A < 0x0C)
+        (0x80, 'hi_chk'),                        # A == 0x0C: valid
+        'lo_ne:',
+        (0x40, 'heal'),                          # A < 0x0C: heal
+        'hi_chk:',
+        (0xB4, IIN_DEFAULT + 1, 'hi_ne'),        # A != 0x14: C = (A < 0x14)
+        (0x80, 'heal'),                          # A == 0x14: invalid
+        'hi_ne:',
+        (0x40, 'write'),                         # A < 0x14: valid
+        (0x50, 'heal'),                          # A > 0x14: heal
+        'write:',
+        DPTR(SH_IIN), [0xF0],                    # high byte
+        [0xA3], [0x74, 0x80], [0xF0],            # low byte 0x80
+        [0x22],                                  # RET
+        'heal:',
+        [0x74, IIN_DEFAULT],
+        DPTR(CAPCELL), [0xF0],                   # self-heal to 0x13
+        (0x80, 'write'),
     ], IIN)
     return code
 
@@ -110,9 +141,15 @@ def apply(image):
     img[HZ_CALL:HZ_CALL + 3] = LCALL(TICK)
     img[PLUG_HANDLER:PLUG_HANDLER + 3] = LJMP(PLUG)
     img[IIN_SITE:IIN_SITE + 7] = LCALL(IIN) + [0x00, 0x00, 0x00, 0x00]
+    placed = []
     for base, code in ((ARM, arm_stub()), (TICK, tick_stub()),
                        (PLUG, plug_stub()), (IIN, iin_stub())):
-        img[base:base + len(code)] = code
+        end = base + len(code)
+        assert end <= 0x5800, f'stub at 0x{base:04X} overflows the free area'
+        for b0, e0 in placed:
+            assert base >= e0 or end <= b0, f'stub overlap at 0x{base:04X}'
+        placed.append((base, end))
+        img[base:end] = code
     return bytes(img)
 
 
@@ -135,6 +172,14 @@ def fresh(img, adapter=True):
     return cpu
 
 
+def dropout(cpu, ticks=1):
+    """One adapter absence of `ticks` seconds, then the adapter is back."""
+    call(cpu, UNPLUG_HANDLER)
+    for _ in range(ticks):
+        call(cpu, HZ_CALL)
+    call(cpu, PLUG_HANDLER)
+
+
 def main():
     original = open(sys.argv[1] if len(sys.argv) > 1 else IMAGE, 'rb').read()
     img = bytearray(apply(original))
@@ -151,44 +196,71 @@ def main():
     check('fresh: ChargeCurrent', shadow(cpu, SH_ICH), 0x0800)
     check('fresh: ChargeVoltage', shadow(cpu, SH_VCH), 0x3264)
 
-    # real unplug: 5 seconds of absence, then replug: no cap
+    # a single dropout only arms the window: no cap, full power kept
+    cpu = fresh(img)
+    call(cpu, CALC)
+    dropout(cpu)
+    check('first dropout: window armed', cpu.x[WCELL], W_SECONDS)
+    check('first dropout: no step', cpu.x[CAPCELL], IIN_DEFAULT)
+    call(cpu, CALC)
+    check('first dropout: InputCurrent', shadow(cpu, SH_IIN), 0x1380)
+
+    # a second dropout inside the window steps the limit down by 512 mA
+    dropout(cpu)
+    check('second dropout: stepped to 0x11', cpu.x[CAPCELL], 0x11)
+    check('second dropout: window re-armed', cpu.x[WCELL], W_SECONDS)
+    call(cpu, CALC)
+    check('second dropout: InputCurrent', shadow(cpu, SH_IIN), 0x1180)
+    check('second dropout: ChargeCurrent unchanged', shadow(cpu, SH_ICH), 0x0800)
+    check('second dropout: ChargeVoltage unchanged', shadow(cpu, SH_VCH), 0x3264)
+
+    # further dropouts walk the staircase down to the 0x0C80 floor
+    for cap, iin in ((0x0F, 0x0F80), (0x0D, 0x0D80), (0x0C, 0x0C80), (0x0C, 0x0C80)):
+        dropout(cpu)
+        check('staircase: cap cell', cpu.x[CAPCELL], cap)
+        call(cpu, CALC)
+        check('staircase: InputCurrent', shadow(cpu, SH_IIN), iin)
+
+    # a real unplug (5 s) in the middle of a window: no step, window keeps counting
+    cpu = fresh(img)
+    call(cpu, CALC)
+    dropout(cpu)                                      # W = 90
+    call(cpu, UNPLUG_HANDLER)
+    for _ in range(5):                                # T expires: real unplug
+        call(cpu, HZ_CALL)
+    call(cpu, PLUG_HANDLER)
+    check('real replug in window: no step', cpu.x[CAPCELL], IIN_DEFAULT)
+    check('real replug in window: W kept', cpu.x[WCELL], W_SECONDS - 5)
+    # the window expires: the next dropout is a "first" one again
+    for _ in range(W_SECONDS):
+        call(cpu, HZ_CALL)
+    check('window expired', cpu.x[WCELL], 0)
+    dropout(cpu)
+    check('after expiry: no step', cpu.x[CAPCELL], IIN_DEFAULT)
+    # second dropout inside the new window: step
+    dropout(cpu)
+    call(cpu, CALC)
+    check('after expiry: InputCurrent', shadow(cpu, SH_IIN), 0x1180)
+
+    # a real unplug on its own never changes anything
     cpu = fresh(img)
     call(cpu, CALC)
     call(cpu, UNPLUG_HANDLER)
-    check('unplug: T armed to 3', cpu.x[TCELL], 3)
     for _ in range(5):
         call(cpu, HZ_CALL)
     check('after 5 s: T is 0', cpu.x[TCELL], 0)
     call(cpu, PLUG_HANDLER)
-    check('real replug: no cap written', cpu.x[CAPCELL], IIN_DEFAULT)
+    check('real replug: nothing armed', (cpu.x[CAPCELL], cpu.x[WCELL]), (IIN_DEFAULT, 0))
     call(cpu, CALC)
     check('real replug: InputCurrent', shadow(cpu, SH_IIN), 0x1380)
 
-    # dropout: 1.5 s of absence (one 1 Hz tick), then the adapter is back: cap
-    cpu = fresh(img)
-    call(cpu, CALC)
-    call(cpu, UNPLUG_HANDLER)
-    call(cpu, HZ_CALL)                                # ~1 s passes
-    check('dropout in progress: T still nonzero', cpu.x[TCELL], 2)
-    call(cpu, PLUG_HANDLER)
-    check('dropout: cap written', cpu.x[CAPCELL], IIN_CAPPED)
-    call(cpu, CALC)
-    check('dropout: InputCurrent', shadow(cpu, SH_IIN), 0x0C80)
-    check('dropout: ChargeCurrent unchanged', shadow(cpu, SH_ICH), 0x0800)
-    check('dropout: ChargeVoltage unchanged', shadow(cpu, SH_VCH), 0x3264)
-
-    # a second dropout keeps the cap (idempotent)
-    call(cpu, UNPLUG_HANDLER)
-    call(cpu, HZ_CALL)
-    call(cpu, PLUG_HANDLER)
-    call(cpu, CALC)
-    check('second dropout: cap kept', (cpu.x[CAPCELL], shadow(cpu, SH_IIN)), (IIN_CAPPED, 0x0C80))
-
-    # a corrupted cell heals on the next pass
-    cpu = fresh(img)
-    cpu.x[CAPCELL] = 0x77
-    call(cpu, CALC)
-    check('corrupt cell healed', (cpu.x[CAPCELL], shadow(cpu, SH_IIN)), (IIN_DEFAULT, 0x1380))
+    # corrupted cells heal on the next pass, above and below the range
+    for bad in (0x77, 0x0B):
+        cpu = fresh(img)
+        cpu.x[CAPCELL] = bad
+        call(cpu, CALC)
+        check(f'corrupt cell 0x{bad:02X} healed',
+              (cpu.x[CAPCELL], shadow(cpu, SH_IIN)), (IIN_DEFAULT, 0x1380))
 
     # without the adapter the behaviour does not change
     cpu = fresh(img, adapter=False)
